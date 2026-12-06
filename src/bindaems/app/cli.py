@@ -121,8 +121,8 @@ def _secrets_error(exc: ValidationError) -> str:
     return f"Secrets ungültig: {details}"
 
 
-async def _serve(cfg: Config, secrets: Secrets) -> int:
-    runtime = AppRuntime(cfg, secrets)
+async def _serve(cfg: Config, secrets: Secrets, config_path: Path) -> int:
+    runtime = AppRuntime(cfg, secrets, config_path=config_path)
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -170,4 +170,4 @@ def main(argv: list[str] | None = None) -> int:
         print(_secrets_error(exc), file=sys.stderr)
         return 2
     configure_logging(args.log_level)
-    return asyncio.run(_serve(cfg, secrets))
+    return asyncio.run(_serve(cfg, secrets, args.config))

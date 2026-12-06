@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 import threading
 from collections.abc import Awaitable, Callable, Generator, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -77,6 +79,8 @@ from bindaems.app.heating.routes import heating_router
 from bindaems.app.history.influx import RP_LONG, InfluxQueryError, InfluxReader
 from bindaems.app.history.routes import history_router
 from bindaems.app.history.series import build_catalog
+from bindaems.app.incident.routes import incident_router
+from bindaems.app.incident.service import IncidentSources
 from bindaems.app.learning.driving_auto import DrivingAutomation
 from bindaems.app.learning.driving_service import DrivingService
 from bindaems.app.learning.ha_sensors import HaSensorReader
@@ -94,6 +98,7 @@ from bindaems.app.monitoring.backup_range import BackupRange, BackupRangeService
 from bindaems.app.monitoring.heartbeat import Heartbeat, Reading
 from bindaems.app.monitoring.outages import OutageTracker
 from bindaems.app.monitoring.routes import backup_router
+from bindaems.app.ops.check import check_json
 from bindaems.app.ops.routes import current_check, ops_router
 from bindaems.app.ops.service import (
     FindingsService,
@@ -212,6 +217,9 @@ class LoopSink:
             loop.call_soon_threadsafe(self._sink.write, point)
 
 
+DEFAULT_CONFIG_PATH = Path("/config/config.yaml")
+
+
 class AppRuntime:
     def __init__(
         self,
@@ -220,8 +228,10 @@ class AppRuntime:
         *,
         clock: Clock | None = None,
         serve: bool = True,
+        config_path: Path = DEFAULT_CONFIG_PATH,
     ) -> None:
         self._cfg = cfg
+        self._config_path = config_path
         self._clock = clock or SystemClock()
         self._serve = serve
         self._db_path = cfg.app.data_dir / DB_FILENAME
@@ -639,6 +649,23 @@ class AppRuntime:
                     floor_pct=cfg.battery.outage_floor_soc_pct,
                     clock=self._clock,
                     guard=guard,
+                ),
+                incident_router(
+                    IncidentSources(
+                        engine=self.engine,
+                        influx=self.reader,
+                        core=core_client,
+                        config_path=self._config_path,
+                        ops_check=lambda: check_json(
+                            current_check(self.live, sources, self.decisions, self._clock)
+                        ),
+                        environ=os.environ,
+                        secrets=secrets,
+                    ),
+                    guard,
+                    self._clock,
+                    cfg.app.data_dir / "vorfall",
+                    self.audit,
                 ),
                 learning_router(
                     self.load_model,
