@@ -117,6 +117,16 @@ class PackageWriter:
             {"datei": name, "zeilen": len(content.splitlines()) if rows is None else rows}
         )
 
+    def lines(self, name: str, lines: Iterable[str]) -> int:
+        """Schreibt fertige Zeilen (ohne Zeilenende) gestreamt; gibt deren Anzahl zurück."""
+        count = 0
+        with self._zf().open(name, "w") as stream:
+            for line in lines:
+                self._write_line(stream, line + "\n")
+                count += 1
+        self._parts.append({"datei": name, "zeilen": count})
+        return count
+
     def jsonl(self, name: str, records: Iterable[Mapping[str, Any]]) -> int:
         """Schreibt je Datensatz eine JSON-Zeile und gibt deren Anzahl zurück."""
         count = 0
