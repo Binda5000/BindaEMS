@@ -2344,8 +2344,9 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       (die TOTP-Pflicht gilt nur mit `required: true`). Spec: 1.4, E13 und 14, „Stand Plan Fernzugriff“.
   32. **Vorfall-Paket ausrollen:** umgesetzt auf Branch `claude/project-thread-tvki98`, noch nicht auf `main`, **nicht ausgerollt**;
       **nur `ems-app`, UI und die Datei `deploy/vorfall.sh`**, keine Migration, keine Änderung an `config.yaml`, der core bleibt unverändert. Kommt mit dem nächsten
-      gemeinsamen Pull von core und app (nie `ems-app` allein ziehen, Version fest setzen). Nichts wird geschaltet. `AppRuntime` bekommt den Pfad der Konfiguration jetzt vom Werkzeug
-      (`--config`), für den Betreiber ist dabei nichts zu tun. **Nach dem Ausrollen:** (1) `deploy/vorfall.sh` nach `/opt/bindaems` kopieren und `chmod +x vorfall.sh`.
+      gemeinsamen Pull von core und app (nie `ems-app` allein ziehen, Version fest setzen). Nichts wird geschaltet. Die app übergibt ihren eigenen `--config`-Pfad an die Laufzeit,
+      für den Betreiber ist dabei nichts zu tun. `vorfall.sh` liest die Zeiten als Europe/Vienna (auch wenn die VM in UTC läuft); im Paket aus der UI
+      vermerkt `LIESMICH.md` die fehlenden Docker-Logs. **Nach dem Ausrollen:** (1) `deploy/vorfall.sh` nach `/opt/bindaems` kopieren und `chmod +x vorfall.sh`.
       (2) Auf der Seite **System** in der Karte „Vorfall-Paket“ (ab Rolle „Bedienen“; „Lesen“ sieht sie nicht und bekommt 403) ein Paket der letzten Stunde herunterladen und im Claude-Projekt hochladen.
       (3) Einmal `./vorfall.sh "VON" "BIS"` in `/opt/bindaems` mit einem Zeitraum von 30 Minuten, die ZIP-Datei liegt im aktuellen Ordner, auch sie hochladen. Im Thread prüfen:
       Messwerte, Entscheidungen, Plan, Einstellungen und Logs sind da; lokal suchen, dass kein Wert der `.env` vorkommt

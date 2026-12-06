@@ -2427,7 +2427,8 @@ Paket liest nur; es schaltet nichts. Der core ist dafür unverändert.
   Zeitpunkt“, „letzte 24 h“ oder „frei“), im Feld „Was ist passiert?“ optional den Anlass notieren,
   „Paket herunterladen“. Es entsteht höchstens ein Paket gleichzeitig (ein zweiter Klick währenddessen
   bekommt 409). Die Datei heißt `bindaems-vorfall-JJJJ-MM-TT-HHMM-bis-HHMM.zip` (lokale Zeit).
-- **Mit Docker-Logs auf der VM:** Das Paket aus dem UI hat **keine** Docker-Logs. Dasselbe Paket mit
+- **Mit Docker-Logs auf der VM:** Das Paket aus dem UI hat **keine** Docker-Logs; `LIESMICH.md` und
+  `manifest.json` vermerken das unter „Fehlt“ (Teil `logs`). Dasselbe Paket mit
   den Logs von `ems-core` und `ems-app` liefert der Befehl in `/opt/bindaems` (die Karte zeigt ihn
   zum gewählten Zeitraum an):
 
@@ -2436,7 +2437,8 @@ Paket liest nur; es schaltet nichts. Der core ist dafür unverändert.
   ./vorfall.sh "2026-12-05 18:00" "2026-12-05 19:00" "e-Golf lädt ohne Überschuss"
   ```
 
-  Zeiten sind lokale Zeit (`JJJJ-MM-TT HH:MM`), die Notiz ist optional. Die ZIP-Datei landet in dem
+  Zeiten gelten als Zeit in **Europe/Vienna** (`JJJJ-MM-TT HH:MM`), auch wenn die VM in UTC läuft;
+  die Notiz ist optional. Die ZIP-Datei landet in dem
   Ordner, aus dem du das Skript aufrufst. Das Skript räumt seine temporären Dateien auf der VM und im
   Container wieder auf (im Container als root, weil `docker compose cp` sie so anlegt). Es gibt es nur
   einmal an der Anlage zu installieren: `cp deploy/vorfall.sh /opt/bindaems/ && chmod +x
@@ -2461,7 +2463,7 @@ Paket liest nur; es schaltet nichts. Der core ist dafür unverändert.
 - **Was nie drin ist:** die Datei `.env`, die Werte der Variablen `BINDAEMS_*` (einzige Ausnahme
   `BINDAEMS_VERSION`, die Image-Version), die Tabellen `user`, `session` und `login_failure`
   (Passwort-Hashes, TOTP, Sitzungen) und Zugangsdaten in Adressen (`benutzer:passwort@`). Jeder
-  geheime Wert, der der app bekannt ist, wird in **jeder** Datei, auch in den Logs, durch
+  geheime Wert ab 6 Zeichen, der der app bekannt ist, wird in **jeder** Datei, auch in den Logs, durch
   `«geschwärzt»` ersetzt. **Im Klartext bleiben** Koordinaten, Fahrzeugnamen, VINs, IP-Adressen und
   Benutzernamen im Audit: Ohne sie taugt das Paket nicht für die Fehlersuche; gib es nur in dein
   privates Projekt.
@@ -2469,8 +2471,9 @@ Paket liest nur; es schaltet nichts. Der core ist dafür unverändert.
   fehlt, und `LIESMICH.md` nennt ihn mit dem Grund. Das Werkzeug meldet dann „unvollständig“, endet
   aber mit Exitcode 0; Exitcode 2 gibt es nur bei ungültiger Eingabe (Zeitraum), fehlender Datenbank
   oder nicht schreibbarer Zieldatei. `vorfall.sh` hat einen eigenen Exitcode 1: das Werkzeug hat
-  keinen Paketpfad gemeldet, oder das Herauskopieren aus dem Container ist fehlgeschlagen (2 kommt
-  dort nur bei falschem Aufruf). Ein Zeitraum ohne Daten ergibt trotzdem ein Paket, die Teile
+  keinen Paketpfad gemeldet, oder das Herauskopieren aus dem Container ist fehlgeschlagen (Exitcode 2
+  gibt das Skript bei falschem Aufruf; die Fehler des Werkzeugs mit Exitcode 2, etwa fehlende
+  Datenbank oder ein Zeitraum über 7 Tage, reicht es wegen `set -e` unverändert durch). Ein Zeitraum ohne Daten ergibt trotzdem ein Paket, die Teile
   stehen dort mit „0 Zeilen“.
 - **Dateien auf der VM:** Der Abruf im UI baut das Paket unter `<data_dir>/vorfall/` und löscht die
   Datei nach dem Senden; Reste einer abgebrochenen Anfrage, die älter als 1 h sind, räumt der nächste
@@ -2482,9 +2485,8 @@ Paket liest nur; es schaltet nichts. Der core ist dafür unverändert.
   Chat: `unzip -p paket.zip | grep -F -f <(cut -d= -f2- .env | grep -E '.{6,}')` muss leer bleiben.
 - **Ausrollen und zurück:** nur `ems-app`, die UI und die Datei `deploy/vorfall.sh`; keine Migration,
   keine Änderung an `config.yaml`, der core bleibt unverändert. Es kommt mit dem nächsten gemeinsamen
-  Pull von core und app (nie `ems-app` allein ziehen, die Version fest setzen). Das Werkzeug bekommt
-  den Pfad der Konfiguration jetzt über `--config` (`AppRuntime` hängt nicht mehr an einer
-  Umgebungsvariable); für den Betrieb ist nichts zu tun. Danach `vorfall.sh` nach `/opt/bindaems`
+  Pull von core und app (nie `ems-app` allein ziehen, die Version fest setzen). Die app übergibt
+  ihren eigenen `--config`-Pfad an die Laufzeit; für den Betrieb ist nichts zu tun. Danach `vorfall.sh` nach `/opt/bindaems`
   kopieren (siehe oben), einmal über die Karte ein Paket der letzten Stunde herunterladen und
   hochladen, einmal `./vorfall.sh` mit einem Zeitraum von 30 Minuten aufrufen. Zurück: wie immer
   core und app gemeinsam auf dasselbe vorige Tag (in `.env` `BINDAEMS_VERSION=<tag>`, dann `docker
