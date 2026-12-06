@@ -4,7 +4,7 @@
 
 **Goal:** Ein Knopf in der UI und ein Werkzeug auf der Kommandozeile schreiben für einen frei wählbaren Zeitraum eine einzige ZIP-Datei mit allem, was eine Fehlersuche braucht (Messwerte, Entscheidungen, Pläne, Absicht, Einstellungen, Konfiguration ohne Secrets, Abrechnung, Auffälligkeiten, Versionen und auf Wunsch die Logs), damit eine Fehlersuche eine Runde braucht statt sechs (Idee 26.1 „Vorfall-Paket“, `ideen/brainstorming-2026-11.md`, Abschnitt 26).
 
-**Architecture:** Ein neues Paket `bindaems.app.incident` sammelt die Teile aus der SQLite-Datenbank der app (nur lesend), aus InfluxDB (`InfluxReader`), aus der internen API des core (`CoreLink.health`, `CoreLink.decisions`) und aus der Laufzeit (Versionen, `config.yaml`). Jeder Teil ist eine Funktion, die Dateien in einen `PackageWriter` schreibt; scheitert ein Teil, steht das in `LIESMICH.md` und das Paket entsteht trotzdem. Ein `Redactor` läuft über jede geschriebene Datei und ersetzt jeden Secret-Wert. Die UI ruft `GET /api/incident` (nur Admin) auf; auf der VM ruft `deploy/vorfall.sh` das Werkzeug `bindaems.tools.export_incident` im Container der app auf und reicht die Docker-Logs von core und app über stdin hinein.
+**Architecture:** Ein neues Paket `bindaems.app.incident` sammelt die Teile aus der SQLite-Datenbank der app (nur lesend), aus InfluxDB (`InfluxReader`), aus der internen API des core (`CoreLink.health`, `CoreLink.decisions`) und aus der Laufzeit (Versionen, `config.yaml`). Jeder Teil ist eine Funktion, die Dateien in einen `PackageWriter` schreibt; scheitert ein Teil, steht das in `LIESMICH.md` und das Paket entsteht trotzdem. Ein `Redactor` läuft über jede geschriebene Datei und ersetzt jeden Secret-Wert. Die UI ruft `GET /api/incident` (jeder angemeldete Benutzer) auf; auf der VM ruft `deploy/vorfall.sh` das Werkzeug `bindaems.tools.export_incident` im Container der app auf und reicht die Docker-Logs von core und app über stdin hinein.
 
 **Tech Stack:** Python 3.12, FastAPI, SQLAlchemy Core, httpx, `zipfile` (Standardbibliothek), Svelte 5 + Vitest, Playwright.
 
@@ -21,7 +21,7 @@
 1. **Logs (entschieden 6.12.2026):** per Befehl auf der VM (`deploy/vorfall.sh`); der Knopf in der UI liefert dasselbe Paket ohne Docker-Logs und sagt das in `LIESMICH.md` und auf der Karte.
 2. **Zeitraum:** `von` und `bis` frei, höchstens **7 Tage**, `bis` nicht in der Zukunft (wird auf jetzt gekürzt). Voreinstellungen in der UI: „letzte Stunde“ (Standard), „±30 min um Zeitpunkt“, „letzte 24 h“, „frei“.
 3. **Auflösung der Messwerte automatisch:** Spanne ≤ 3 h → Rohwerte (jeder Punkt, wie geschrieben); ≤ 24 h → 10-s-Mittel; ≤ 7 Tage → 1-min-Mittel. Liegt `von` älter als 89 Tage (RP `raw` hält 90 Tage), kommen die Werte aus RP `long` (1-min-Mittel), soweit es sie dort gibt. Die Auflösung steht in `LIESMICH.md` und `manifest.json`.
-4. **Nur Admin** darf ein Paket ziehen (Rolle `admin`), höchstens ein Paket gleichzeitig (sonst 409).
+4. **Jeder angemeldete Benutzer** darf ein Paket ziehen, ab Rolle „Lesen“ (`viewer`; Wunsch von Binda 6.12.2026). Höchstens ein Paket gleichzeitig (sonst 409). Damit sieht auch die Rolle „Lesen“ über das Paket `konfiguration.yaml` (ohne Secrets) und `audit.jsonl`, die sie in der UI sonst nicht sieht; Secrets und Benutzertabellen fehlen für alle Rollen gleich.
 5. **Was nie ins Paket kommt:** `.env`; Werte aller Umgebungsvariablen `BINDAEMS_*` (einzige Ausnahme: `BINDAEMS_VERSION`, das ist die Image-Version und kein Secret); die Tabellen `user`, `session`, `login_failure` (Passwort-Hashes, TOTP, Sitzungen); Zugangsdaten in URLs (`user:pass@`). Jeder Secret-Wert (`Secrets` aus `load_secrets()` und jeder Wert einer `BINDAEMS_*`-Variablen mit ≥ 6 Zeichen) wird in jeder Datei, auch in den Logs, durch `«geschwärzt»` ersetzt.
 6. **Was im Klartext bleibt:** Koordinaten, Fahrzeugnamen, VINs, IP-Adressen und Benutzernamen in Audit-Einträgen. Das Paket ist für dein privates Projekt; ohne diese Werte taugt es für die Fehlersuche nicht.
 7. **Teilfehler brechen nicht ab:** Ist InfluxDB oder der core nicht erreichbar, fehlt dieser Teil, `LIESMICH.md` nennt ihn mit Grund, Exitcode des Werkzeugs bleibt 0 (Zeile „unvollständig“ auf stdout). Exitcode 2 nur bei ungültiger Eingabe, fehlender Datenbank oder nicht schreibbarer Zieldatei.
@@ -316,12 +316,12 @@ python -m bindaems.tools.export_incident --config /config/config.yaml \
 - Test: `tests/unit/app/incident/test_routes.py`
 
 **Interfaces:**
-- Consumes: `build_incident_package`, `IncidentSources`, `IncidentWindow`, `WindowError`; `Guard.require("admin")`
+- Consumes: `build_incident_package`, `IncidentSources`, `IncidentWindow`, `WindowError`; `Guard.require("viewer")`
 - Produces: `def incident_router(sources: IncidentSources, guard: Guard, clock: Clock, work_dir: Path) -> APIRouter`
-- `GET /api/incident?von=<ISO>&bis=<ISO>&notiz=<text≤500>`: Admin; ungültiges Fenster → 422 mit Text aus `WindowError`; läuft schon ein Paket → 409 „Es entsteht gerade ein Paket.“; sonst Paket nach `work_dir/<tmp>` (`work_dir` = `<app.data_dir>/vorfall`), Antwort `FileResponse(media_type="application/zip", filename=window.file_name())` mit `BackgroundTask`, der die Datei löscht. `source="ui"`, `logs=None`. Audit-Eintrag `action="incident.export"` mit `von`, `bis`.
+- `GET /api/incident?von=<ISO>&bis=<ISO>&notiz=<text≤500>`: jeder angemeldete Benutzer (`viewer`), ohne Anmeldung 401; ungültiges Fenster → 422 mit Text aus `WindowError`; läuft schon ein Paket → 409 „Es entsteht gerade ein Paket.“; sonst Paket nach `work_dir/<tmp>` (`work_dir` = `<app.data_dir>/vorfall`), Antwort `FileResponse(media_type="application/zip", filename=window.file_name())` mit `BackgroundTask`, der die Datei löscht. `source="ui"`, `logs=None`. Audit-Eintrag `action="incident.export"` mit Benutzer, `von`, `bis`.
 
 - [ ] **Step 1: Tests schreiben**
-  - `test_viewer_is_forbidden` (403), `test_admin_gets_zip` (Content-Type, Content-Disposition mit Dateiname, ZIP lesbar)
+  - `test_anonymous_is_rejected` (401), `test_viewer_gets_zip` (Content-Type, Content-Disposition mit Dateiname, ZIP lesbar)
   - `test_invalid_window_422`
   - `test_second_request_conflicts` (Sperre gehalten → 409)
   - `test_temp_file_removed_after_send` (nach der Antwort ist `work_dir` leer, auch wenn `build_incident_package` wirft)
@@ -335,7 +335,7 @@ python -m bindaems.tools.export_incident --config /config/config.yaml \
 
 **Files:**
 - Create: `ui/src/lib/system/IncidentCard.svelte`, `ui/src/lib/system/incident.ts`, `ui/src/lib/system/incident.test.ts`, `ui/src/lib/system/IncidentCard.test.ts`
-- Modify: `ui/src/routes/system/+page.svelte` (Karte unter `BackupCard`, nur für Admin; Rolle wie bei anderen Admin-Elementen über `$lib/roles`)
+- Modify: `ui/src/routes/system/+page.svelte` (Karte unter `BackupCard`, für jede Rolle sichtbar)
 - Test: `tests/e2e/` (ein Fall, im Stil der vorhandenen System-Tests)
 
 **Interfaces:**
@@ -345,8 +345,8 @@ python -m bindaems.tools.export_incident --config /config/config.yaml \
 
 - [ ] **Step 1: Tests schreiben** (Vitest)
   - `incidentRange('um', now, at)` ergibt ±30 min; `'stunde'` ergibt `[now−1h, now]`; `rangeError` für 7 Tage + 1 min
-  - Karte: Viewer sieht sie nicht; Admin sieht Knopf; der Link enthält `von`/`bis` als ISO mit `Z` und die Notiz URL-kodiert; der VM-Befehl zeigt die lokalen Zeiten
-  - e2e: Admin klickt „Paket herunterladen“, Download heißt `bindaems-vorfall-*.zip`
+  - Karte: auch die Rolle „Lesen“ sieht den Knopf; der Link enthält `von`/`bis` als ISO mit `Z` und die Notiz URL-kodiert; der VM-Befehl zeigt die lokalen Zeiten
+  - e2e: Benutzer mit Rolle „Lesen“ klickt „Paket herunterladen“, Download heißt `bindaems-vorfall-*.zip`
 - [ ] **Step 2–4**, dazu `pnpm check`, `pnpm lint`, `pnpm test`
 - [ ] **Step 5: Commit** `feat(ui): Karte Vorfall-Paket auf der Seite System`
 
