@@ -16,6 +16,7 @@
 	import { Acknowledgement } from '$lib/system/acknowledge.svelte';
 	import BackupCard from '$lib/system/BackupCard.svelte';
 	import ControlCard from '$lib/system/ControlCard.svelte';
+	import IncidentCard from '$lib/system/IncidentCard.svelte';
 	import LoadForecastCard from '$lib/system/LoadForecastCard.svelte';
 	import QualityCard from '$lib/system/QualityCard.svelte';
 	import SignalTable from '$lib/system/SignalTable.svelte';
@@ -493,6 +494,8 @@
 	<LoadForecastCard data={loadForecast.data} error={loadForecast.error} />
 
 	<BackupCard data={backup.data} error={backup.error} />
+
+	<IncidentCard user={page.data.user} />
 
 	<QualityCard data={quality.data} error={quality.error} />
 
