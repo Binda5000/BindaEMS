@@ -35,6 +35,8 @@ def _sweep_orphans(work_dir: Path) -> None:
 
     Jüngere Dateien bleiben, sie werden womöglich gerade noch gesendet; die ZIPs der CLI
     (``bindaems-vorfall-*.zip``) passen nicht auf das Muster. Fehler werden nur protokolliert."""
+    if not work_dir.exists():  # vor dem ersten Paket fehlt der Ordner: nichts aufzuräumen
+        return
     try:
         cutoff = time.time() - ORPHAN_AGE_SECONDS
         for entry in work_dir.iterdir():
@@ -42,9 +44,11 @@ def _sweep_orphans(work_dir: Path) -> None:
                 if _ORPHAN_NAME.match(entry.name) and entry.stat().st_mtime < cutoff:
                     entry.unlink(missing_ok=True)
             except OSError as exc:
-                log.warning("incident_sweep_failed", path=str(entry), error=str(exc))
+                log.warning(
+                    "Alte Datei im Vorfall-Ordner nicht gelöscht", path=str(entry), error=str(exc)
+                )
     except OSError as exc:
-        log.warning("incident_sweep_failed", path=str(work_dir), error=str(exc))
+        log.warning("Vorfall-Ordner nicht lesbar", path=str(work_dir), error=str(exc))
 
 
 def incident_router(

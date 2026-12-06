@@ -179,7 +179,7 @@ def test_cli_packages_are_not_swept(client, auth, work_dir) -> None:
 
 
 def test_sweep_errors_are_ignored(work_dir, monkeypatch) -> None:
-    _sweep_orphans(work_dir / "fehlt")  # Verzeichnis fehlt: nur protokolliert
+    _sweep_orphans(work_dir / "fehlt")  # Verzeichnis fehlt: kein Fehler, kein Log
     old = _aged(work_dir / ("c" * 32 + ".zip"), 2)
 
     def broken(self: Path, **kwargs: Any) -> None:
