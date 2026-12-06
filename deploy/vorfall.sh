@@ -6,7 +6,7 @@
 # Aufruf:
 #   ./vorfall.sh "2026-12-05 18:00" "2026-12-05 19:00" ["e-Golf lädt ohne Überschuss"]
 #
-# Zeiten sind lokale Zeit (JJJJ-MM-TT HH:MM). Das Paket liegt danach in dem Ordner, aus dem das
+# Zeiten sind Zeit in Europe/Vienna (JJJJ-MM-TT HH:MM), unabhängig von der Zeitzone der VM. Das Paket liegt danach in dem Ordner, aus dem das
 # Skript aufgerufen wurde (nicht im Skript-Ordner).
 set -euo pipefail
 
@@ -24,9 +24,10 @@ fi
 caller_dir="$PWD"
 cd "$(dirname "$0")"
 
-# docker compose logs verlangt RFC 3339 oder eine Dauer: lokale Zeit mit GNU date umrechnen.
-VON="$(date -d "$1" --iso-8601=seconds)"
-BIS="$(date -d "$2" --iso-8601=seconds)"
+# docker compose logs verlangt RFC 3339 oder eine Dauer: die Eingabe gilt als Zeit in Europe/Vienna
+# (die VM läuft oft in UTC) und wird mit GNU date umgerechnet.
+VON="$(TZ=Europe/Vienna date -d "$1" --iso-8601=seconds)"
+BIS="$(TZ=Europe/Vienna date -d "$2" --iso-8601=seconds)"
 NOTIZ="${3:-}"
 
 tmp="$(mktemp -d)"
