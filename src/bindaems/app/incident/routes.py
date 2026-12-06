@@ -4,11 +4,14 @@ Ohne ``from __future__ import annotations`` (siehe ``auth/routes.py``).
 """
 
 import asyncio
+import re
+import time
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
@@ -21,6 +24,27 @@ from bindaems.app.incident.window import IncidentWindow, WindowError
 from bindaems.shared.timeutil import Clock
 
 NOTE_MAX = 500
+ORPHAN_AGE_SECONDS = 3600
+_ORPHAN_NAME = re.compile(r"^[0-9a-f]{32}\.zip$")
+
+log = structlog.get_logger(__name__)
+
+
+def _sweep_orphans(work_dir: Path) -> None:
+    """Entfernt alte ZIPs der Route (``<uuid>.zip``), die ein Abbruch oder Absturz zurückließ.
+
+    Jüngere Dateien bleiben, sie werden womöglich gerade noch gesendet; die ZIPs der CLI
+    (``bindaems-vorfall-*.zip``) passen nicht auf das Muster. Fehler werden nur protokolliert."""
+    try:
+        cutoff = time.time() - ORPHAN_AGE_SECONDS
+        for entry in work_dir.iterdir():
+            try:
+                if _ORPHAN_NAME.match(entry.name) and entry.stat().st_mtime < cutoff:
+                    entry.unlink(missing_ok=True)
+            except OSError as exc:
+                log.warning("incident_sweep_failed", path=str(entry), error=str(exc))
+    except OSError as exc:
+        log.warning("incident_sweep_failed", path=str(work_dir), error=str(exc))
 
 
 def incident_router(
@@ -53,20 +77,21 @@ def incident_router(
         if building.locked():
             raise HTTPException(status.HTTP_409_CONFLICT, "Es entsteht gerade ein Paket.")
         async with building:
+            await asyncio.to_thread(_sweep_orphans, work_dir)
             path = work_dir / f"{uuid4().hex}.zip"
             try:
                 await build_incident_package(
                     sources, window, path, source="ui", note=notiz, logs=None, now=now
                 )
+                audit.record(
+                    session.user.username,
+                    "ui",
+                    "incident.export",
+                    details={"von": window.von.isoformat(), "bis": window.bis.isoformat()},
+                )
             except BaseException:
                 path.unlink(missing_ok=True)
                 raise
-        audit.record(
-            session.user.username,
-            "ui",
-            "incident.export",
-            details={"von": window.von.isoformat(), "bis": window.bis.isoformat()},
-        )
         return FileResponse(
             path,
             media_type="application/zip",

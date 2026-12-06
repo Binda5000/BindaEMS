@@ -1,5 +1,6 @@
 """Laufzeit-Teile des Vorfall-Pakets: core, Versionen, Konfiguration, Betriebscheck, Logs."""
 
+import asyncio
 import json
 import platform
 import re
@@ -151,7 +152,7 @@ async def write_core_parts(
         out.missing("betriebscheck.json", "nur im Paket aus der UI")
     else:
         try:
-            _json_part(out, "betriebscheck.json", ops_check())
+            _json_part(out, "betriebscheck.json", await asyncio.to_thread(ops_check))
         except Exception as exc:
             out.missing("betriebscheck.json", _reason(exc))
     return health

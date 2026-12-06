@@ -2,6 +2,8 @@
 
 import asyncio
 import io
+import os
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -10,7 +12,7 @@ import pytest
 from tests.app_helpers import login_as
 
 from bindaems.app.incident import routes as incident_routes
-from bindaems.app.incident.routes import incident_router
+from bindaems.app.incident.routes import _sweep_orphans, incident_router
 from bindaems.app.incident.service import IncidentSources
 from bindaems.shared.timeutil import ManualClock
 
@@ -80,10 +82,10 @@ def test_note_too_long_422(client, auth) -> None:
 def test_second_request_conflicts(
     make_client, sources, guard, clock, work_dir, audit, auth, monkeypatch
 ) -> None:
-    async def slow(*args: Any, **kwargs: Any) -> Path:
+    async def must_not_build(*args: Any, **kwargs: Any) -> Path:
         raise AssertionError("darf nicht gebaut werden")
 
-    monkeypatch.setattr(incident_routes, "build_incident_package", slow)
+    monkeypatch.setattr(incident_routes, "build_incident_package", must_not_build)
     lock = asyncio.Lock()
     client = make_client(incident_router(sources, guard, clock, work_dir, audit, lock))
     login_as(client, auth, "operator")
@@ -129,3 +131,60 @@ def test_export_is_audited(client, auth, audit) -> None:
         "von": "2026-10-09T07:00:00+00:00",
         "bis": "2026-10-09T08:00:00+00:00",
     }
+
+
+def test_temp_file_removed_when_audit_fails(
+    make_client, sources, guard, clock, work_dir, audit, auth, monkeypatch
+) -> None:
+    def broken(*args: Any, **kwargs: Any) -> None:
+        raise RuntimeError("audit kaputt")
+
+    client = make_client(incident_router(sources, guard, clock, work_dir, audit))
+    login_as(client, auth, "operator")
+    monkeypatch.setattr(audit, "record", broken)
+    with pytest.raises(RuntimeError, match="audit kaputt"):
+        client.get("/api/incident", params=PARAMS)
+    assert list(work_dir.iterdir()) == []
+
+
+def _aged(path: Path, hours: float) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"alt")
+    moment = time.time() - hours * 3600
+    os.utime(path, (moment, moment))
+    return path
+
+
+def test_old_orphans_are_swept(client, auth, work_dir) -> None:
+    old = _aged(work_dir / ("a" * 32 + ".zip"), 2)
+    login_as(client, auth, "operator")
+    assert client.get("/api/incident", params=PARAMS).status_code == 200
+    assert not old.exists()
+
+
+def test_young_orphans_are_kept(client, auth, work_dir) -> None:
+    young = _aged(work_dir / ("b" * 32 + ".zip"), 0.1)
+    login_as(client, auth, "operator")
+    assert client.get("/api/incident", params=PARAMS).status_code == 200
+    assert young.exists()
+
+
+def test_cli_packages_are_not_swept(client, auth, work_dir) -> None:
+    cli = _aged(work_dir / "bindaems-vorfall-x.zip", 5)
+    other = _aged(work_dir / ("A" * 32 + ".zip"), 5)
+    login_as(client, auth, "operator")
+    assert client.get("/api/incident", params=PARAMS).status_code == 200
+    assert cli.exists()
+    assert other.exists()
+
+
+def test_sweep_errors_are_ignored(work_dir, monkeypatch) -> None:
+    _sweep_orphans(work_dir / "fehlt")  # Verzeichnis fehlt: nur protokolliert
+    old = _aged(work_dir / ("c" * 32 + ".zip"), 2)
+
+    def broken(self: Path, **kwargs: Any) -> None:
+        raise PermissionError("nein")
+
+    monkeypatch.setattr(Path, "unlink", broken)
+    _sweep_orphans(work_dir)
+    assert old.exists()
