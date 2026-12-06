@@ -2454,8 +2454,9 @@ Paket liest nur; es schaltet nichts. Der core ist dafür unverändert.
   `messwerte/<Measurement>.csv`, `entscheidungen.jsonl` (Tabelle und `/v1/decisions` des core),
   `plaene.jsonl` (mit den Eingaben des Planers), `audit.jsonl`, `abrechnung.csv`, `preise.csv`,
   `prognosen.csv`, `wetter.csv`, `ladungen.jsonl`, `zuordnung.jsonl`, `auffaelligkeiten.jsonl`,
-  `netzausfaelle.jsonl` und, nur wenn das Ende höchstens 10 Minuten zurückliegt, `core_health.json`,
-  `absicht.json` und `betriebscheck.json`. Aus `vorfall.sh` kommen zusätzlich `logs/ems-core.log` und
+  `netzausfaelle.jsonl` und, nur wenn das Ende höchstens 10 Minuten zurückliegt, `core_health.json`
+  und `absicht.json`. `betriebscheck.json` gibt es nur im Paket aus der UI; im Paket aus dem Werkzeug
+  oder `vorfall.sh` steht es als fehlend mit dem Grund „nur im Paket aus der UI“. Aus `vorfall.sh` kommen zusätzlich `logs/ems-core.log` und
   `logs/ems-app.log`.
 - **Was nie drin ist:** die Datei `.env`, die Werte der Variablen `BINDAEMS_*` (einzige Ausnahme
   `BINDAEMS_VERSION`, die Image-Version), die Tabellen `user`, `session` und `login_failure`
@@ -2467,11 +2468,16 @@ Paket liest nur; es schaltet nichts. Der core ist dafür unverändert.
 - **Fehlende Teile:** Ist InfluxDB oder der core nicht erreichbar, bricht das Paket nicht ab. Der Teil
   fehlt, und `LIESMICH.md` nennt ihn mit dem Grund. Das Werkzeug meldet dann „unvollständig“, endet
   aber mit Exitcode 0; Exitcode 2 gibt es nur bei ungültiger Eingabe (Zeitraum), fehlender Datenbank
-  oder nicht schreibbarer Zieldatei. Ein Zeitraum ohne Daten ergibt trotzdem ein Paket, die Teile
+  oder nicht schreibbarer Zieldatei. `vorfall.sh` hat einen eigenen Exitcode 1: das Werkzeug hat
+  keinen Paketpfad gemeldet, oder das Herauskopieren aus dem Container ist fehlgeschlagen (2 kommt
+  dort nur bei falschem Aufruf). Ein Zeitraum ohne Daten ergibt trotzdem ein Paket, die Teile
   stehen dort mit „0 Zeilen“.
 - **Dateien auf der VM:** Der Abruf im UI baut das Paket unter `<data_dir>/vorfall/` und löscht die
   Datei nach dem Senden; Reste einer abgebrochenen Anfrage, die älter als 1 h sind, räumt der nächste
-  Abruf auf. Pakete aus dem Werkzeug bleiben dort liegen, bis du sie löschst.
+  Abruf auf. `vorfall.sh` löscht die Kopie im Container, nachdem es das Paket herausgeholt hat. Ein Paket bleibt
+  nur dann in `<data_dir>/vorfall/` liegen, wenn du das Werkzeug direkt aufrufst oder das
+  Herauskopieren fehlschlägt (das Skript nennt dann den Pfad im Container); solche Pakete löschst du
+  selbst.
 - **Prüfen, dass kein Secret drinsteht:** Mit den Werten aus der `.env` suchst du lokal, nie hier im
   Chat: `unzip -p paket.zip | grep -F -f <(cut -d= -f2- .env | grep -E '.{6,}')` muss leer bleiben.
 - **Ausrollen und zurück:** nur `ems-app`, die UI und die Datei `deploy/vorfall.sh`; keine Migration,
@@ -2480,8 +2486,12 @@ Paket liest nur; es schaltet nichts. Der core ist dafür unverändert.
   den Pfad der Konfiguration jetzt über `--config` (`AppRuntime` hängt nicht mehr an einer
   Umgebungsvariable); für den Betrieb ist nichts zu tun. Danach `vorfall.sh` nach `/opt/bindaems`
   kopieren (siehe oben), einmal über die Karte ein Paket der letzten Stunde herunterladen und
-  hochladen, einmal `./vorfall.sh` mit einem Zeitraum von 30 Minuten aufrufen. Zurück: das vorige
-  Image ziehen; die Datei `vorfall.sh` bleibt harmlos liegen.
+  hochladen, einmal `./vorfall.sh` mit einem Zeitraum von 30 Minuten aufrufen. Zurück: wie immer
+  core und app gemeinsam auf dasselbe vorige Tag (in `.env` `BINDAEMS_VERSION=<tag>`, dann `docker
+  compose up -d`). Es ändert sich nichts an Einstellungen oder Datenbank (keine Migration). Die Karte
+  im UI verschwindet; `vorfall.sh` bleibt liegen, scheitert gegen eine ältere app aber, weil es das
+  Werkzeug dort nicht gibt: `python -m bindaems.tools.export_incident` endet mit Fehler (Exitcode 1),
+  das Skript bricht ab, ohne ein Paket zu erzeugen, und räumt seine temporären Dateien auf.
 
 ### Namen der Ladestationen
 
