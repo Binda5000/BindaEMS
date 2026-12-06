@@ -1,0 +1,289 @@
+"""Tests von ``export_incident``: Konfiguration und Datenbank unter ``tmp_path``, InfluxDB und core
+per ``respx`` gemockt, nur erfundene Werte."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import stat
+import subprocess
+import zipfile
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import httpx
+import pytest
+import respx
+import yaml
+
+from bindaems.app.db.engine import DB_FILENAME, migrate, open_database
+from bindaems.tools.export_incident import main
+
+TOKEN = "t" * 32
+HA_TOKEN = "ha-geheim-42"
+INFLUX = "http://influx.lan:8086/query"
+CORE = "http://ems-core:8081"
+
+
+@pytest.fixture(autouse=True)
+def _secrets(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BINDAEMS_INTERNAL_TOKEN", TOKEN)
+    monkeypatch.setenv("BINDAEMS_HA_TOKEN", HA_TOKEN)
+    monkeypatch.delenv("BINDAEMS_INFLUX_PASSWORD", raising=False)
+
+
+@pytest.fixture
+def config_file(tmp_path: Path) -> Path:
+    raw = yaml.safe_load(Path("deploy/config.example.yaml").read_text(encoding="utf-8"))
+    raw["app"] = {**(raw.get("app") or {}), "data_dir": str(tmp_path / "data")}
+    path = tmp_path / "config.yaml"
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    engine = open_database(tmp_path / "data" / DB_FILENAME)
+    migrate(engine)
+    engine.dispose()
+    return path
+
+
+def _influx_handler(request: httpx.Request) -> httpx.Response:
+    query = request.content.decode()
+    if "SHOW" in query:
+        series = [{"name": "measurements", "columns": ["name"], "values": [["power"]]}]
+    else:
+        now_ms = int(datetime.now(UTC).timestamp() * 1000) - 600_000
+        series = [
+            {
+                "name": "power",
+                "tags": {},
+                "columns": ["time", "pv_w"],
+                "values": [[now_ms, 1234.0]],
+            }
+        ]
+    return httpx.Response(200, json={"results": [{"series": series}]})
+
+
+def mock_world(router: respx.MockRouter, *, influx_up: bool = True) -> None:
+    if influx_up:
+        router.post(INFLUX).mock(side_effect=_influx_handler)
+    else:
+        router.post(INFLUX).mock(side_effect=httpx.ConnectError("weg"))
+    router.get(f"{CORE}/v1/health").respond(json={"version": "9"})
+    router.get(f"{CORE}/v1/intent").respond(json={"intent": None})
+    router.get(f"{CORE}/v1/decisions").respond(json={"decisions": [], "more": False})
+
+
+def _package(out: str) -> Path:
+    line = next(item for item in out.splitlines() if item.startswith("Paket: "))
+    return Path(line.removeprefix("Paket: ").rsplit(" (", 1)[0])
+
+
+def test_cli_writes_package_end_to_end(
+    config_file: Path,
+    tmp_path: Path,
+    respx_mock: respx.MockRouter,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    mock_world(respx_mock)
+    now = datetime.now().astimezone()
+    log = tmp_path / "core.log"
+    log.write_text(
+        f'ems-core-1  | {{"timestamp": "{datetime.now(UTC).isoformat()}", "event": "x '
+        f'{HA_TOKEN}"}}\n',
+        encoding="utf-8",
+    )
+    code = main(
+        [
+            "--config",
+            str(config_file),
+            "--von",
+            (now - timedelta(minutes=30)).isoformat(),
+            "--bis",
+            now.isoformat(),
+            "--notiz",
+            f"Test {TOKEN}",
+            "--logs-core",
+            str(log),
+            "--out",
+            str(tmp_path / "out.zip"),
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    path = _package(out)
+    assert path == tmp_path / "out.zip"
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+        assert "manifest.json" in names and "messwerte/power.csv" in names
+        assert "logs/ems-core.log" in names
+        for name in names:
+            data = archive.read(name).decode("utf-8", errors="replace")
+            assert HA_TOKEN not in data and TOKEN not in data, name
+        manifest = json.loads(archive.read("manifest.json"))
+    assert manifest["quelle"] == "cli"
+    assert f"({len(manifest['teile'])} Teile, {len(manifest['fehlend'])} fehlend)" in out
+
+
+def test_docker_log_prefix_is_stripped(
+    config_file: Path,
+    tmp_path: Path,
+    respx_mock: respx.MockRouter,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    mock_world(respx_mock)
+    stamp = datetime.now(UTC).isoformat()
+    line = f'ems-core-1  | {{"timestamp": "{stamp}", "event": "hallo"}}\n'
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(line.encode())))
+    code = main(["--config", str(config_file), "--logs-core", "-", "--out", str(tmp_path)])
+    assert code == 0
+    with zipfile.ZipFile(_package(capsys.readouterr().out)) as archive:
+        text = archive.read("logs/ems-core.log").decode()
+    assert text.startswith('{"timestamp"') and "ems-core-1" not in text
+
+
+def test_both_logs_from_stdin_exit_2(config_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code = main(["--config", str(config_file), "--logs-core", "-", "--logs-app", "-"])
+    assert code == 2 and "höchstens ein Log" in capsys.readouterr().err
+
+
+def test_um_and_spanne(
+    config_file: Path,
+    tmp_path: Path,
+    respx_mock: respx.MockRouter,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    mock_world(respx_mock)
+    code = main(
+        [
+            "--config",
+            str(config_file),
+            "--um",
+            "2026-12-05 18:30",
+            "--spanne",
+            "30",
+            "--out",
+            str(tmp_path / "um.zip"),
+        ]
+    )
+    assert code == 0
+    with zipfile.ZipFile(_package(capsys.readouterr().out)) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+    assert manifest["von"] == "2026-12-05T17:00:00Z"  # 18:00 lokal (MEZ)
+    assert manifest["bis"] == "2026-12-05T18:00:00Z"
+
+
+def test_default_out_is_data_dir_vorfall(
+    config_file: Path,
+    tmp_path: Path,
+    respx_mock: respx.MockRouter,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    mock_world(respx_mock)
+    code = main(
+        ["--config", str(config_file), "--von", "2026-12-05 18:00", "--bis", "2026-12-05 19:00"]
+    )
+    path = _package(capsys.readouterr().out)
+    assert code == 0
+    assert path == tmp_path / "data" / "vorfall" / "bindaems-vorfall-2026-12-05-1800-bis-1900.zip"
+    assert path.is_file()
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--von", "2026-11-01 00:00", "--bis", "2026-11-09 00:00"],  # 8 Tage
+        ["--von", "2026-12-05 19:00", "--bis", "2026-12-05 18:00"],
+        ["--von", "gestern", "--bis", "heute"],
+        ["--von", "2026-12-05 18:00"],
+        ["--um", "2026-12-05 18:00", "--spanne", "30", "--von", "2026-12-05 17:00"],
+        ["--um", "2026-12-05 18:00"],
+        ["--um", "2026-12-05 18:00", "--spanne", "0"],
+        ["--um", "2026-12-05 18:00", "--spanne", "abc"],
+    ],
+)
+def test_invalid_window_exit_2(
+    config_file: Path, extra: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = main(["--config", str(config_file), *extra])
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.err and not captured.out
+
+
+def test_missing_database_exit_2(
+    config_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "data" / DB_FILENAME).unlink()
+    code = main(["--config", str(config_file)])
+    assert code == 2 and "Datenbank nicht gefunden" in capsys.readouterr().err
+
+
+def test_invalid_config_and_secrets_exit_2(
+    config_file: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["--config", str(tmp_path / "gibt-es-nicht.yaml")]) == 2
+    monkeypatch.delenv("BINDAEMS_INTERNAL_TOKEN")
+    assert main(["--config", str(config_file)]) == 2
+    assert "Secrets" in capsys.readouterr().err
+
+
+def test_unwritable_target_exit_2(
+    config_file: Path,
+    tmp_path: Path,
+    respx_mock: respx.MockRouter,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    mock_world(respx_mock)
+    blocker = tmp_path / "datei"
+    blocker.write_text("x")
+    code = main(["--config", str(config_file), "--out", str(blocker / "p.zip")])
+    assert code == 2 and "Paket nicht geschrieben" in capsys.readouterr().err
+
+
+def test_influx_down_still_exit_0_and_reports_incomplete(
+    config_file: Path,
+    tmp_path: Path,
+    respx_mock: respx.MockRouter,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    mock_world(respx_mock, influx_up=False)
+    code = main(["--config", str(config_file), "--out", str(tmp_path / "p.zip")])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "unvollständig: messwerte: " in out
+    assert "fehlend)" in out
+
+
+# --- deploy/vorfall.sh ---------------------------------------------------------------------
+
+SCRIPT = Path("deploy/vorfall.sh")
+
+
+def test_vorfall_sh_is_executable_and_strict() -> None:
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert SCRIPT.stat().st_mode & stat.S_IXUSR
+    assert text.startswith("#!/usr/bin/env bash")
+    assert "set -euo pipefail" in text
+
+
+def test_vorfall_sh_syntax_and_never_reads_env_file() -> None:
+    subprocess.run(["bash", "-n", str(SCRIPT)], check=True)  # noqa: S603, S607
+    code = "\n".join(
+        line for line in SCRIPT.read_text(encoding="utf-8").splitlines() if not line.startswith("#")
+    )
+    assert ".env" not in code
+
+
+def test_vorfall_sh_usage_without_arguments() -> None:
+    result = subprocess.run(  # noqa: S603
+        ["bash", str(SCRIPT)],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=False,
+        env=os.environ,
+    )
+    assert result.returncode == 2 and "Aufruf" in result.stderr
