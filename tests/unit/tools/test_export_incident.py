@@ -231,6 +231,45 @@ def test_invalid_config_and_secrets_exit_2(
     assert "Secrets" in capsys.readouterr().err
 
 
+def test_out_with_trailing_slash_creates_missing_directory(
+    config_file: Path,
+    tmp_path: Path,
+    respx_mock: respx.MockRouter,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """vorfall.sh übergibt ``--out /data/vorfall/``: das Verzeichnis fehlt auf frischen Anlagen."""
+    mock_world(respx_mock)
+    target = tmp_path / "frisch" / "vorfall"
+    code = main(
+        [
+            "--config",
+            str(config_file),
+            "--von",
+            "2026-12-05 18:00",
+            "--bis",
+            "2026-12-05 19:00",
+            "--out",
+            f"{target}{os.sep}",
+        ]
+    )
+    path = _package(capsys.readouterr().out)
+    assert code == 0
+    assert target.is_dir()
+    assert path == target / "bindaems-vorfall-2026-12-05-1800-bis-1900.zip"
+    assert path.is_file()
+
+
+def test_invalid_secrets_never_echo_the_value(
+    config_file: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    short = "zu-kurzes-geheimnis"
+    monkeypatch.setenv("BINDAEMS_INTERNAL_TOKEN", short)
+    assert main(["--config", str(config_file)]) == 2
+    err = capsys.readouterr().err
+    assert "Secrets ungültig" in err
+    assert short not in err
+
+
 def test_unwritable_target_exit_2(
     config_file: Path,
     tmp_path: Path,
@@ -366,3 +405,39 @@ def test_vorfall_sh_cleans_container_and_writes_package_to_callers_dir(tmp_path:
         if c[:2] == ["compose", "cp"] and c[2].startswith("ems-app:/data")
     )
     assert calls.index(zip_removals[-1]) > copy_idx
+
+
+def test_vorfall_sh_converts_times_as_vienna_regardless_of_vm_timezone(tmp_path: Path) -> None:
+    """Auf einer VM in UTC gelten die Eingaben trotzdem als Europe/Vienna (Dezember: +01:00)."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "docker"
+    stub.write_text(_DOCKER_STUB, encoding="utf-8")
+    stub.chmod(0o755)
+    caller = tmp_path / "caller"
+    caller.mkdir()
+    log = tmp_path / "calls.log"
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "STUB_LOG": str(log),
+        "TZ": "UTC",
+    }
+    result = subprocess.run(  # noqa: S603
+        ["bash", str(SCRIPT.resolve()), "2026-12-05 18:00", "2026-12-05 19:00"],  # noqa: S607
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+        cwd=caller,
+    )
+    assert result.returncode == 0, result.stderr
+    calls = [
+        line.split("\t")[1:] for line in log.read_text(encoding="utf-8").splitlines() if "CALL" in line
+    ]
+    export = next(c for c in calls if "bindaems.tools.export_incident" in c)
+    assert export[export.index("--von") + 1] == "2026-12-05T18:00:00+01:00"
+    assert export[export.index("--bis") + 1] == "2026-12-05T19:00:00+01:00"
+    since = next(c for c in calls if "--since" in c)
+    assert since[since.index("--since") + 1] == "2026-12-05T18:00:00+01:00"
+    assert since[since.index("--until") + 1] == "2026-12-05T19:00:00+01:00"

@@ -39,6 +39,7 @@ import httpx
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
+from bindaems.app.cli import _secrets_error
 from bindaems.app.core_link import CoreClient
 from bindaems.app.db.engine import DB_FILENAME, open_database_readonly
 from bindaems.app.history.influx import InfluxReader
@@ -85,7 +86,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--notiz", help="Anlass, steht in LIESMICH.md")
     parser.add_argument("--logs-core", help="Docker-Log des core (Datei oder - für stdin)")
     parser.add_argument("--logs-app", help="Docker-Log der app (Datei oder - für stdin)")
-    parser.add_argument("--out", type=Path, help="Zieldatei oder Verzeichnis")
+    parser.add_argument("--out", help="Zieldatei oder Verzeichnis (Endung / = Verzeichnis)")
     return parser
 
 
@@ -111,12 +112,14 @@ def _window(args: argparse.Namespace, now: datetime) -> IncidentWindow:
         raise _InputError(str(exc)) from exc
 
 
-def _target(out: Path | None, data_dir: Path, window: IncidentWindow) -> Path:
+def _target(out: str | None, data_dir: Path, window: IncidentWindow) -> Path:
+    """Zieldatei; ein Verzeichnis (vorhanden oder mit ``/`` am Ende) bekommt den Standardnamen."""
     if out is None:
         return data_dir / "vorfall" / window.file_name()
-    if out.is_dir() or str(out).endswith(os.sep):
-        return out / window.file_name()
-    return out
+    path = Path(out)
+    if path.is_dir() or out.endswith(("/", os.sep)):  # Path() verwirft den letzten Schrägstrich
+        return path / window.file_name()
+    return path
 
 
 def _stdin_to_temp(temps: list[Path]) -> Path:
@@ -154,7 +157,7 @@ async def _run(args: argparse.Namespace, temps: list[Path]) -> int:
     try:
         secrets = load_secrets()
     except ValidationError as exc:
-        raise _InputError(f"Secrets ungültig: {exc}") from exc
+        raise _InputError(_secrets_error(exc)) from exc
     now = datetime.now(UTC)
     window = _window(args, now)
     logs = _logs(args, temps)
