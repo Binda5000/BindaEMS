@@ -128,6 +128,21 @@ def test_no_secret_in_any_member(tmp_path: Path) -> None:
     assert REDACTED.encode() in z.read("m.csv")
 
 
+def test_secret_with_quote_and_backslash_is_redacted_in_jsonl_and_csv(tmp_path: Path) -> None:
+    secret = 'ge"heim\\42x'
+    path = tmp_path / "p.zip"
+    with _writer(path, Redactor([secret])) as p:
+        p.jsonl("j.jsonl", [{"k": secret}])
+        p.csv("m.csv", ["a"], [[f"vor {secret} nach"]])
+    z = zipfile.ZipFile(path)
+    forbidden = [secret, json.dumps(secret)[1:-1], secret.replace('"', '""')]
+    for name in ("j.jsonl", "m.csv"):
+        data = z.read(name).decode()
+        for form in forbidden:
+            assert form not in data, (name, form)
+        assert REDACTED in data
+
+
 def test_exception_leaves_closed_file_without_summary(tmp_path: Path) -> None:
     path = tmp_path / "p.zip"
     with pytest.raises(RuntimeError, match="boom"), _writer(path) as p:

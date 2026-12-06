@@ -1,5 +1,6 @@
 """Schwärzen von Secrets und Zugangsdaten für das Vorfall-Paket."""
 
+import json
 import re
 from collections.abc import Iterable, Mapping
 from typing import Any, Final
@@ -24,7 +25,16 @@ class Redactor:
     def __init__(self, values: Iterable[str]) -> None:
         # Kurze Werte würden harmlosen Text treffen; längere zuerst, damit
         # ein Wert, der in einem anderen enthalten ist, nicht zerstückelt wird.
-        unique = {v for v in values if len(v) >= _MIN_LENGTH}
+        # PackageWriter schwärzt nach dem Kodieren: Ein Secret mit ``"`` oder ``\``
+        # steht dann maskiert in JSON (``\"``, ``\\``) und CSV (``""``). Auch diese
+        # Formen werden gesucht.
+        unique: set[str] = set()
+        for value in values:
+            if len(value) < _MIN_LENGTH:
+                continue
+            unique.add(value)
+            unique.add(json.dumps(value, ensure_ascii=False)[1:-1])
+            unique.add(value.replace('"', '""'))
         self._values = sorted(unique, key=lambda v: (-len(v), v))
 
     def text(self, value: str) -> str:
