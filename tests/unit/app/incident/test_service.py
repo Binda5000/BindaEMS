@@ -268,3 +268,64 @@ async def test_part_exceptions_never_escape(
         m["teil"] for m in json.loads(zipfile.ZipFile(path).read("manifest.json"))["fehlend"]
     }
     assert {"Datenbank", "messwerte", "core", "versionen.json"} <= missing
+
+
+async def test_package_without_logs_records_them_as_missing(tmp_path: Path, engine: Engine) -> None:
+    path = await build_incident_package(
+        _sources(tmp_path, engine, None),
+        IncidentWindow(VON, BIS),
+        tmp_path / "p.zip",
+        source="ui",
+        note=None,
+        logs=None,
+        now=BIS,
+    )
+    z = zipfile.ZipFile(path)
+    missing = {m["teil"]: m["grund"] for m in json.loads(z.read("manifest.json"))["fehlend"]}
+    assert "vorfall.sh" in missing["logs"]
+    assert "logs" in z.read("LIESMICH.md").decode()
+
+
+async def test_blocking_parts_run_off_the_event_loop(
+    tmp_path: Path, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    import bindaems.app.incident.parts_runtime as runtime
+    import bindaems.app.incident.service as service
+
+    loop_thread = threading.get_ident()
+    seen: dict[str, int] = {}
+
+    def spy(name: str, func: Any) -> Any:
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            seen[name] = threading.get_ident()
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    for owner, name in [
+        (service, "write_db_parts"),
+        (service, "write_config"),
+        (service, "write_versions"),
+        (service, "write_logs"),
+        (runtime, "decision_records"),
+    ]:
+        monkeypatch.setattr(owner, name, spy(name, getattr(owner, name)))
+    await build_incident_package(
+        _sources(tmp_path, engine, FakeCore()),
+        IncidentWindow(VON, BIS),
+        tmp_path / "p.zip",
+        source="ui",
+        note=None,
+        logs=None,
+        now=BIS,
+    )
+    assert set(seen) == {
+        "write_db_parts",
+        "write_config",
+        "write_versions",
+        "write_logs",
+        "decision_records",
+    }
+    assert all(ident != loop_thread for ident in seen.values()), seen

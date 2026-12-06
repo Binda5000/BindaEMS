@@ -16,7 +16,7 @@ _ENV_PREFIX: Final = "BINDAEMS_"
 _ENV_EXCLUDED: Final = frozenset({"BINDAEMS_VERSION"})
 _MIN_LENGTH: Final = 6
 _SECRET_KEY_PARTS: Final = ("password", "token", "secret", "api_key", "key")
-_URL_USERINFO: Final = re.compile(r"(?P<scheme>\b[A-Za-z][A-Za-z0-9+.-]*://)[^/@\s]*@")
+_URL_USERINFO: Final = re.compile(r"(?P<scheme>\b[A-Za-z][A-Za-z0-9+.-]*://)[^/\s]*@")
 
 
 class Redactor:

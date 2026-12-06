@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable, Iterable, Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Final
 
 from sqlalchemy import Engine, Select, Table, and_, or_, select
@@ -94,9 +94,15 @@ def _plans(engine: Engine, w: IncidentWindow) -> list[Record]:
     return _rows(engine, stmt)
 
 
-def _by_time(table: Table, column: str, w: IncidentWindow) -> Select[Any]:
+def _floor_15min(moment: datetime) -> datetime:
+    return moment.replace(minute=moment.minute // 15 * 15, second=0, microsecond=0)
+
+
+def _by_time(table: Table, column: str, w: IncidentWindow, *, slots: bool = False) -> Select[Any]:
+    """Zeilen in ``[von, bis)``; bei Slot-Tabellen auch der Slot, der ``von`` enthält."""
     col = table.c[column]
-    return select(table).where(col >= w.von, col < w.bis).order_by(col, *table.primary_key.columns)
+    start = _floor_15min(w.von) if slots else w.von
+    return select(table).where(col >= start, col < w.bis).order_by(col, *table.primary_key.columns)
 
 
 def _charges(engine: Engine, w: IncidentWindow) -> list[Record]:
@@ -184,7 +190,7 @@ def write_db_parts(engine: Engine, window: IncidentWindow, out: PackageWriter) -
     def csv(name: str, table: Table, column: str = "slot_start") -> Callable[[], None]:
         def run() -> None:
             columns = [c.name for c in table.columns]
-            records = _rows(engine, _by_time(table, column, window))
+            records = _rows(engine, _by_time(table, column, window, slots=True))
             out.csv(name, columns, _csv_rows(columns, records))
 
         return run

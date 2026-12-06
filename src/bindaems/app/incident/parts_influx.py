@@ -1,5 +1,6 @@
 """Messwerte aus InfluxDB für das Vorfall-Paket: je Measurement eine CSV, in Stunden abgefragt."""
 
+import asyncio
 import json
 import re
 import tempfile
@@ -42,10 +43,12 @@ def chunks(window: IncidentWindow) -> list[tuple[datetime, datetime]]:
     return result
 
 
-def _query(window: IncidentWindow, rp: str, measurement: str, a: datetime, b: datetime) -> str:
+def _query(
+    window: IncidentWindow, rp: str, measurement: str, a: datetime, b: datetime, now: datetime
+) -> str:
     source = f"{quote_ident(rp)}.{quote_ident(measurement)}"
     span = f"WHERE time >= {_literal(a)} AND time < {_literal(b)}"
-    resolution = window.resolution()
+    resolution = window.effective_resolution(now)
     if resolution == "roh":
         return f"SELECT * FROM {source} {span} GROUP BY *"  # noqa: S608
     step = _GROUP_STEP[resolution]
@@ -80,15 +83,20 @@ def _flatten(series: list[Series], mean: bool) -> list[tuple[int, dict[str, str]
 
 
 async def _measurement_csv(
-    reader: InfluxReader, window: IncidentWindow, rp: str, measurement: str, out: PackageWriter
+    reader: InfluxReader,
+    window: IncidentWindow,
+    rp: str,
+    measurement: str,
+    out: PackageWriter,
+    now: datetime,
 ) -> None:
     """Fragt ein Measurement stundenweise ab, spoolt die Zeilen und schreibt sie einmal als CSV."""
-    mean = window.resolution() != "roh"
+    mean = window.effective_resolution(now) != "roh"
     tag_keys: set[str] = set()
     field_keys: set[str] = set()
     with tempfile.TemporaryFile("w+", encoding="utf-8", newline="") as spool:
         for a, b in chunks(window):
-            series = await reader.query(_query(window, rp, measurement, a, b))
+            series = await reader.query(_query(window, rp, measurement, a, b, now))
             for row in _flatten(series, mean):
                 tag_keys.update(row[1])
                 field_keys.update(row[2])
@@ -107,7 +115,8 @@ async def _measurement_csv(
                 ]
 
         name = _UNSAFE_NAME.sub("_", measurement)
-        out.csv(f"messwerte/{name}.csv", ["time", *tags, *fields], rows())
+        # zeilenweise Schwärzung und Deflate sind rechenintensiv: nicht im Ereignisschleifen-Thread
+        await asyncio.to_thread(out.csv, f"messwerte/{name}.csv", ["time", *tags, *fields], rows())
 
 
 async def write_influx_parts(
@@ -123,7 +132,7 @@ async def write_influx_parts(
     measurements = sorted({str(v[0]) for s in listing for v in s.values if v})
     for measurement in measurements:
         try:
-            await _measurement_csv(reader, window, rp, measurement, out)
+            await _measurement_csv(reader, window, rp, measurement, out, now)
         except (InfluxQueryError, httpx.HTTPError) as exc:
             name = _UNSAFE_NAME.sub("_", measurement)
             out.missing(f"messwerte/{name}.csv", f"InfluxDB: {exc}")

@@ -53,6 +53,10 @@ class IncidentWindow:
             return "10s"
         return "1min"
 
+    def effective_resolution(self, now: datetime) -> Resolution:
+        """Tatsächliche Auflösung: aus RP long kommen nur 1-Minuten-Mittel."""
+        return "1min" if self.use_long_rp(now) else self.resolution()
+
     def use_long_rp(self, now: datetime) -> bool:
         """True, wenn ``von`` älter ist als die Aufbewahrung der Rohwerte."""
         return self.von < now - RAW_RETENTION

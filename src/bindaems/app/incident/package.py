@@ -173,13 +173,20 @@ class PackageWriter:
             "von": _iso(self._window.von),
             "bis": _iso(self._window.bis),
             "erstellt": _iso(self._created),
-            "aufloesung": self._window.resolution(),
+            "aufloesung": self._window.effective_resolution(self._created),
             "quelle": self._source,
             "teile": self._parts,
             "fehlend": self._missing,
         }
         self._write_member("manifest.json", _dumps(manifest, indent=2) + "\n")
         self._write_member("LIESMICH.md", self._readme())
+
+    def _resolution_text(self) -> str:
+        resolution = self._window.effective_resolution(self._created)
+        text = _RESOLUTION_LABEL[resolution]
+        if self._window.use_long_rp(self._created):
+            text += " (aus RP long, die Zeit liegt vor der Aufbewahrung der Messwerte)"
+        return text
 
     def _readme(self) -> str:
         w = self._window
@@ -194,7 +201,7 @@ class PackageWriter:
             "",
             f"**Zeitraum (UTC):** {_iso(w.von)} bis {_iso(w.bis)}",
             "",
-            f"**Auflösung der Messwerte:** {_RESOLUTION_LABEL[w.resolution()]}",
+            f"**Auflösung der Messwerte:** {self._resolution_text()}",
             "",
             f"**Quelle:** {_SOURCE_LABEL[self._source]}",
             "",

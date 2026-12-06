@@ -2,7 +2,7 @@
 
 import json
 import zipfile
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from enum import Enum
 from pathlib import Path
@@ -154,3 +154,15 @@ def test_exception_leaves_closed_file_without_summary(tmp_path: Path) -> None:
 def test_use_outside_context_fails(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError):
         _writer(tmp_path / "p.zip").text("a", "b")
+
+
+def test_old_window_states_effective_resolution_from_long_rp(tmp_path: Path) -> None:
+    old = IncidentWindow(NOW - timedelta(days=100, hours=1), NOW - timedelta(days=100))
+    path = tmp_path / "p.zip"
+    with PackageWriter(path, old, Redactor([]), source="cli", note=None, created=NOW):
+        pass
+    z = zipfile.ZipFile(path)
+    assert json.loads(z.read("manifest.json"))["aufloesung"] == "1min"
+    readme = z.read("LIESMICH.md").decode()
+    assert "1-Minuten-Mittel" in readme and "RP long" in readme
+    assert "Rohwerte" not in readme

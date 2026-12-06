@@ -1,5 +1,6 @@
 """Zusammenbau des Vorfall-Pakets aus allen Teilen."""
 
+import asyncio
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -47,12 +48,16 @@ async def build_incident_package(
     logs: Mapping[str, Path] | None,
     now: datetime,
 ) -> Path:
-    """Schreibt das Paket nach ``target``; ein Teilfehler macht nur den Teil fehlend."""
+    """Schreibt das Paket nach ``target``; ein Teilfehler macht nur den Teil fehlend.
+
+    Blockierende Teile (SQLite, Schwärzen, Deflate) laufen in einem Thread, damit die Ereignis-
+    schleife der app frei bleibt. Der ``PackageWriter`` ist nicht threadsicher: die Teile werden
+    nacheinander awaited, nie gleichzeitig geschrieben."""
     target.parent.mkdir(parents=True, exist_ok=True)
     redactor = redactor_from_env(sources.secrets, sources.environ)
     with PackageWriter(target, window, redactor, source=source, note=note, created=now) as out:
         try:
-            write_db_parts(sources.engine, window, out)
+            await asyncio.to_thread(write_db_parts, sources.engine, window, out)
         except Exception as exc:
             out.missing("Datenbank", str(exc) or type(exc).__name__)
         if sources.influx is None:
@@ -69,10 +74,10 @@ async def build_incident_package(
             )
         except Exception as exc:
             out.missing("core", str(exc) or type(exc).__name__)
-        write_config(sources.config_path, out)
+        await asyncio.to_thread(write_config, sources.config_path, out)
         try:
-            write_versions(sources.engine, sources.environ, health, out)
+            await asyncio.to_thread(write_versions, sources.engine, sources.environ, health, out)
         except Exception as exc:
             out.missing("versionen.json", str(exc) or type(exc).__name__)
-        write_logs(logs, window, out)
+        await asyncio.to_thread(write_logs, logs, window, out)
     return target

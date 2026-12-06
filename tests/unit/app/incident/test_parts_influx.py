@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 
 from bindaems.app.history.influx import InfluxQueryError, Series
 from bindaems.app.incident.package import PackageWriter
@@ -119,3 +120,27 @@ async def test_fields_union_over_chunks(tmp_path: Path) -> None:
     assert zf.namelist()[0] == "messwerte/m_x.csv"
     lines = zf.read("messwerte/m_x.csv").decode().splitlines()
     assert lines == ["time,a,b", "2026-12-06T09:00:00Z,7,", "2026-12-06T10:00:00Z,1,2"]
+
+
+async def test_old_window_queries_one_minute_means(tmp_path: Path) -> None:
+    window = IncidentWindow(von=NOW - timedelta(days=100, hours=1), bis=NOW - timedelta(days=100))
+    reader = FakeReader(["m"])
+    await _build(tmp_path, reader, window)
+    assert all("mean(*)" in q and "time(1m)" in q for q in reader.queries[1:])
+
+
+async def test_csv_is_written_off_the_event_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import threading
+
+    seen: list[int] = []
+    original = PackageWriter.csv
+
+    def spy(self: PackageWriter, *args: Any, **kwargs: Any) -> int:
+        seen.append(threading.get_ident())
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(PackageWriter, "csv", spy)
+    await _build(tmp_path, FakeReader(["m"]), _window(1))
+    assert seen and all(ident != threading.get_ident() for ident in seen)

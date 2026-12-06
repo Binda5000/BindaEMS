@@ -83,3 +83,13 @@ def test_window_over_dst_fall_back() -> None:
 def test_file_name_over_midnight() -> None:
     w = IncidentWindow.build(datetime(2026, 12, 5, 23, 30), datetime(2026, 12, 6, 0, 30), now=LATER)
     assert w.file_name() == "bindaems-vorfall-2026-12-05-2330-bis-2026-12-06-0030.zip"
+
+
+def test_effective_resolution_is_one_minute_from_long_rp() -> None:
+    old = IncidentWindow(
+        NOW - RAW_RETENTION - timedelta(hours=2), NOW - RAW_RETENTION - timedelta(hours=1)
+    )
+    assert old.resolution() == "roh"
+    assert old.effective_resolution(NOW) == "1min"
+    young = IncidentWindow(NOW - timedelta(hours=2), NOW - timedelta(hours=1))
+    assert young.effective_resolution(NOW) == "roh"

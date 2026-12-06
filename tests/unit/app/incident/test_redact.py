@@ -57,3 +57,8 @@ def test_redact_config_keeps_order_and_handles_lists() -> None:
 
 def test_bytes_redacts_utf8() -> None:
     assert Redactor(["geheim1"]).bytes("ä geheim1".encode()) == f"ä {REDACTED}".encode()
+
+
+def test_url_userinfo_with_at_sign_in_password_is_fully_removed() -> None:
+    out = yaml.safe_load(redact_config("url: http://u:p@ss@host:8086/x\n"))
+    assert out["url"] == "http://host:8086/x"

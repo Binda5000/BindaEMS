@@ -88,7 +88,7 @@ async def write_decisions(
     """``entscheidungen.jsonl``: DB und core, nach ``id`` dedupliziert, nach ``ts`` sortiert."""
     merged: dict[str, Record] = {}
     try:
-        for row in decision_records(engine, window):
+        for row in await asyncio.to_thread(decision_records, engine, window):
             merged[str(row["id"])] = _db_decision(row)
     except Exception as exc:
         out.missing("entscheidungen.jsonl (Datenbank)", _reason(exc))
@@ -235,7 +235,10 @@ def _log_lines(path: Path, window: IncidentWindow) -> Iterator[str]:
 
 def write_logs(logs: Mapping[str, Path] | None, window: IncidentWindow, out: PackageWriter) -> None:
     """``logs/<Name>.log``, zeilenweise gelesen und auf das Fenster gefiltert."""
-    for label, path in (logs or {}).items():
+    if not logs:
+        out.missing("logs", "nur im Paket aus vorfall.sh (Docker-Logs von core und app)")
+        return
+    for label, path in logs.items():
         name = f"logs/{label}.log"
         try:
             lines = _log_lines(path, window)

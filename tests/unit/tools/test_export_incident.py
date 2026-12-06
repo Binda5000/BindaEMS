@@ -433,7 +433,9 @@ def test_vorfall_sh_converts_times_as_vienna_regardless_of_vm_timezone(tmp_path:
     )
     assert result.returncode == 0, result.stderr
     calls = [
-        line.split("\t")[1:] for line in log.read_text(encoding="utf-8").splitlines() if "CALL" in line
+        line.split("\t")[1:]
+        for line in log.read_text(encoding="utf-8").splitlines()
+        if "CALL" in line
     ]
     export = next(c for c in calls if "bindaems.tools.export_incident" in c)
     assert export[export.index("--von") + 1] == "2026-12-05T18:00:00+01:00"

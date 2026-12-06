@@ -373,3 +373,24 @@ def test_db_error_becomes_missing_part(tmp_path: Path) -> None:
     assert {m["teil"] for m in manifest["fehlend"]} == DB_PARTS
     assert all("Datenbank" in m["grund"] for m in manifest["fehlend"])
     assert manifest["teile"] == []
+
+
+def test_slot_tables_include_the_quarter_hour_containing_von(
+    engine: Engine, tmp_path: Path
+) -> None:
+    von = datetime(2026, 12, 5, 17, 7, tzinfo=UTC)
+    window = IncidentWindow(von, BIS)
+    slots = [datetime(2026, 12, 5, 16, 45, tzinfo=UTC), datetime(2026, 12, 5, 17, 0, tzinfo=UTC)]
+    with engine.begin() as conn:
+        for ts in slots:
+            conn.execute(
+                insert(price_slot).values(
+                    slot_start=ts, spot_net_ct=3.0, origin="primary", updated_at=NOW
+                )
+            )
+    path = tmp_path / "p.zip"
+    with PackageWriter(path, window, Redactor([]), source="cli", note=None, created=NOW) as out:
+        write_db_parts(engine, window, out)
+    lines = zipfile.ZipFile(path).read("preise.csv").decode().splitlines()
+    assert len(lines) == 2  # Kopfzeile + der Slot 17:00, der die Zeit 17:07 enthält
+    assert lines[1].startswith("2026-12-05T17:00:00Z")
