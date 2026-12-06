@@ -2415,6 +2415,74 @@ mit Link hierher.
   bringt die Migration `0016` (Tabellen für Auffälligkeiten und Berichttage). Der Rückweg steht in
   Abschnitt 4, „Rollback auf einen Stand vor Betrieb im Blick“.
 
+### Vorfall-Paket
+
+Wenn etwas Unerwartetes passiert ist (ein Auto lädt ohne Überschuss, der Akku fällt unter die Reserve),
+holst du alle Daten des Zeitraums als **eine ZIP-Datei** und lädst sie ins Claude-Projekt hoch. Das
+Paket liest nur; es schaltet nichts. Der core ist dafür unverändert.
+
+- **Knopf im UI:** Auf der Seite **System** gibt es die Karte **Vorfall-Paket**, sichtbar ab der
+  Rolle **Bedienen** („Lesen“ sieht die Karte nicht und bekommt vom Abruf `GET /api/incident` einen
+  403; Entscheidung vom 6.12.2026). Zeitraum wählen („letzte Stunde“ ist voreingestellt, „±30 min um
+  Zeitpunkt“, „letzte 24 h“ oder „frei“), im Feld „Was ist passiert?“ optional den Anlass notieren,
+  „Paket herunterladen“. Es entsteht höchstens ein Paket gleichzeitig (ein zweiter Klick währenddessen
+  bekommt 409). Die Datei heißt `bindaems-vorfall-JJJJ-MM-TT-HHMM-bis-HHMM.zip` (lokale Zeit).
+- **Mit Docker-Logs auf der VM:** Das Paket aus dem UI hat **keine** Docker-Logs. Dasselbe Paket mit
+  den Logs von `ems-core` und `ems-app` liefert der Befehl in `/opt/bindaems` (die Karte zeigt ihn
+  zum gewählten Zeitraum an):
+
+  ```bash
+  cd /opt/bindaems
+  ./vorfall.sh "2026-12-05 18:00" "2026-12-05 19:00" "e-Golf lädt ohne Überschuss"
+  ```
+
+  Zeiten sind lokale Zeit (`JJJJ-MM-TT HH:MM`), die Notiz ist optional. Die ZIP-Datei landet in dem
+  Ordner, aus dem du das Skript aufrufst. Das Skript räumt seine temporären Dateien auf der VM und im
+  Container wieder auf (im Container als root, weil `docker compose cp` sie so anlegt). Es gibt es nur
+  einmal an der Anlage zu installieren: `cp deploy/vorfall.sh /opt/bindaems/ && chmod +x
+  /opt/bindaems/vorfall.sh`. Das Werkzeug dahinter ist `python -m bindaems.tools.export_incident` im
+  Container `ems-app` (`--von`, `--bis` oder `--um` mit `--spanne`, `--notiz`, `--logs-core`,
+  `--logs-app`, `--out`).
+- **Zeitraum und Auflösung:** höchstens **7 Tage**, ein Ende in der Zukunft wird auf jetzt gekürzt. Die
+  Messwerte kommen bei einer Spanne bis 3 h als **Rohwerte**, bis 24 h als **10-s-Mittel**, darüber als
+  **1-min-Mittel**. Liegt der Beginn mehr als 89 Tage zurück (die Rohwerte hält InfluxDB 90 Tage),
+  kommen die Werte aus der langen Aufbewahrung (1-min-Mittel), soweit es sie dort gibt. Die Auflösung
+  steht in `LIESMICH.md` und `manifest.json`.
+- **Inhalt:** `LIESMICH.md` (Anlass, Zeitraum, Auflösung, Versionen, Inhaltsverzeichnis mit
+  Zeilenzahlen, fehlende Teile), `manifest.json` (maschinenlesbar, mit Formatversion),
+  `versionen.json`, `konfiguration.yaml` (die `config.yaml`, geschwärzt), `einstellungen.jsonl`,
+  `messwerte/<Measurement>.csv`, `entscheidungen.jsonl` (Tabelle und `/v1/decisions` des core),
+  `plaene.jsonl` (mit den Eingaben des Planers), `audit.jsonl`, `abrechnung.csv`, `preise.csv`,
+  `prognosen.csv`, `wetter.csv`, `ladungen.jsonl`, `zuordnung.jsonl`, `auffaelligkeiten.jsonl`,
+  `netzausfaelle.jsonl` und, nur wenn das Ende höchstens 10 Minuten zurückliegt, `core_health.json`,
+  `absicht.json` und `betriebscheck.json`. Aus `vorfall.sh` kommen zusätzlich `logs/ems-core.log` und
+  `logs/ems-app.log`.
+- **Was nie drin ist:** die Datei `.env`, die Werte der Variablen `BINDAEMS_*` (einzige Ausnahme
+  `BINDAEMS_VERSION`, die Image-Version), die Tabellen `user`, `session` und `login_failure`
+  (Passwort-Hashes, TOTP, Sitzungen) und Zugangsdaten in Adressen (`benutzer:passwort@`). Jeder
+  geheime Wert, der der app bekannt ist, wird in **jeder** Datei, auch in den Logs, durch
+  `«geschwärzt»` ersetzt. **Im Klartext bleiben** Koordinaten, Fahrzeugnamen, VINs, IP-Adressen und
+  Benutzernamen im Audit: Ohne sie taugt das Paket nicht für die Fehlersuche; gib es nur in dein
+  privates Projekt.
+- **Fehlende Teile:** Ist InfluxDB oder der core nicht erreichbar, bricht das Paket nicht ab. Der Teil
+  fehlt, und `LIESMICH.md` nennt ihn mit dem Grund. Das Werkzeug meldet dann „unvollständig“, endet
+  aber mit Exitcode 0; Exitcode 2 gibt es nur bei ungültiger Eingabe (Zeitraum), fehlender Datenbank
+  oder nicht schreibbarer Zieldatei. Ein Zeitraum ohne Daten ergibt trotzdem ein Paket, die Teile
+  stehen dort mit „0 Zeilen“.
+- **Dateien auf der VM:** Der Abruf im UI baut das Paket unter `<data_dir>/vorfall/` und löscht die
+  Datei nach dem Senden; Reste einer abgebrochenen Anfrage, die älter als 1 h sind, räumt der nächste
+  Abruf auf. Pakete aus dem Werkzeug bleiben dort liegen, bis du sie löschst.
+- **Prüfen, dass kein Secret drinsteht:** Mit den Werten aus der `.env` suchst du lokal, nie hier im
+  Chat: `unzip -p paket.zip | grep -F -f <(cut -d= -f2- .env | grep -E '.{6,}')` muss leer bleiben.
+- **Ausrollen und zurück:** nur `ems-app`, die UI und die Datei `deploy/vorfall.sh`; keine Migration,
+  keine Änderung an `config.yaml`, der core bleibt unverändert. Es kommt mit dem nächsten gemeinsamen
+  Pull von core und app (nie `ems-app` allein ziehen, die Version fest setzen). Das Werkzeug bekommt
+  den Pfad der Konfiguration jetzt über `--config` (`AppRuntime` hängt nicht mehr an einer
+  Umgebungsvariable); für den Betrieb ist nichts zu tun. Danach `vorfall.sh` nach `/opt/bindaems`
+  kopieren (siehe oben), einmal über die Karte ein Paket der letzten Stunde herunterladen und
+  hochladen, einmal `./vorfall.sh` mit einem Zeitraum von 30 Minuten aufrufen. Zurück: das vorige
+  Image ziehen; die Datei `vorfall.sh` bleibt harmlos liegen.
+
 ### Namen der Ladestationen
 
 Unter **Einstellungen** → „Bearbeiten“ → „Ladestationen“ gibt ein Admin jeder Wallbox einen

@@ -25,6 +25,7 @@ keine Migration, keine Änderung an `config.yaml`; der core bleibt unverändert.
 keine Änderung an `config.yaml`; der core bleibt unverändert. Der Restwertfaktor steht an der Anlage seit 14.11.2026, 19:31 auf 0,6.
 **Plan Auswärts laden im Fahrverhalten** (`docs/superpowers/plans/2026-11-21-auswaerts-laden.md`) ist umgesetzt und seit 23.11.2026 auf `main`, **nicht ausgerollt** (Punkt 30 unter „Offen an der Anlage“). Nur app und UI, keine Migration; der core bleibt unverändert.
 **Plan Fernzugriff mit Client-Zertifikaten** (`docs/superpowers/plans/2026-11-23-fernzugriff-client-zertifikate.md`) ist umgesetzt und seit 23.11.2026 auf `main`, nicht ausgerollt (Punkt 31 unter „Offen an der Anlage“). Nur app, keine Migration; der core bleibt unverändert, ab Werk aus (`app.client_cert.required: false`).
+**Plan Vorfall-Paket** (`docs/superpowers/plans/2026-12-06-vorfall-paket.md`) ist umgesetzt, auf Branch `claude/project-thread-tvki98`, noch nicht auf `main`, **nicht ausgerollt** (Punkt 32 unter „Offen an der Anlage“). Nur app, UI und `deploy/vorfall.sh`, keine Migration; der core bleibt unverändert.
 Offen an der Anlage, in dieser Reihenfolge:
 
 1. Die ersten Tage mit Victron live beobachten (Zeitplan „Der core führt den Plan aus.“, Netzladen nur
@@ -2341,6 +2342,14 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       Testzertifikat widerrufen, Apply, abgelehnt; Umgehung mit fremdem SNI muss 421 liefern; Heimnetz wie bisher. (A7) Einschalten: `app.client_cert: {required: true, exempt_networks: [10.0.0.0/8,
       172.16.0.0/12, 192.168.0.0/16]}`, `docker compose restart ems-app`, A6 (Ablehnung, Zertifikat, Heimnetz) noch einmal; ein Admin ohne TOTP wird von unterwegs mit „Admins melden sich von unterwegs nur mit TOTP an …“ abgelehnt
       (die TOTP-Pflicht gilt nur mit `required: true`). Spec: 1.4, E13 und 14, „Stand Plan Fernzugriff“.
+  32. **Vorfall-Paket ausrollen:** umgesetzt auf Branch `claude/project-thread-tvki98`, noch nicht auf `main`, **nicht ausgerollt**;
+      **nur `ems-app`, UI und die Datei `deploy/vorfall.sh`**, keine Migration, keine Änderung an `config.yaml`, der core bleibt unverändert. Kommt mit dem nächsten
+      gemeinsamen Pull von core und app (nie `ems-app` allein ziehen, Version fest setzen). Nichts wird geschaltet. `AppRuntime` bekommt den Pfad der Konfiguration jetzt vom Werkzeug
+      (`--config`), für den Betreiber ist dabei nichts zu tun. **Nach dem Ausrollen:** (1) `deploy/vorfall.sh` nach `/opt/bindaems` kopieren und `chmod +x vorfall.sh`.
+      (2) Auf der Seite **System** in der Karte „Vorfall-Paket“ (ab Rolle „Bedienen“; „Lesen“ sieht sie nicht und bekommt 403) ein Paket der letzten Stunde herunterladen und im Claude-Projekt hochladen.
+      (3) Einmal `./vorfall.sh "VON" "BIS"` in `/opt/bindaems` mit einem Zeitraum von 30 Minuten, die ZIP-Datei liegt im aktuellen Ordner, auch sie hochladen. Im Thread prüfen:
+      Messwerte, Entscheidungen, Plan, Einstellungen und Logs sind da; lokal suchen, dass kein Wert der `.env` vorkommt
+      (`unzip -p paket.zip | grep -F -f <(cut -d= -f2- .env | grep -E '.{6,}')` bleibt leer). Betrieb: `docs/betrieb.md`, Abschnitt 12, „Vorfall-Paket“.
   - Teil 2 schreibt auf die Geräte: nicht während der 7 Tage der Abnahme Phase 1 und ihres
     24-h-Mitschnitts (`docs/verification/abnahme-phase-1.md`, 4.2 und 4.3). Seit dem
     19.10.2026 sind 4.2 und 4.3 überholt (`docs/verification/2026-10-19-abnahme-phase-1.md`).
