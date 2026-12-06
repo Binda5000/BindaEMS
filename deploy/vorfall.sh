@@ -6,7 +6,8 @@
 # Aufruf:
 #   ./vorfall.sh "2026-12-05 18:00" "2026-12-05 19:00" ["e-Golf lädt ohne Überschuss"]
 #
-# Zeiten sind lokale Zeit (JJJJ-MM-TT HH:MM). Das Paket liegt danach im aktuellen Ordner.
+# Zeiten sind lokale Zeit (JJJJ-MM-TT HH:MM). Das Paket liegt danach in dem Ordner, aus dem das
+# Skript aufgerufen wurde (nicht im Skript-Ordner).
 set -euo pipefail
 
 if [[ $# -lt 2 || $# -gt 3 ]]; then
@@ -19,6 +20,8 @@ USAGE
   exit 2
 fi
 
+# Aufrufer-Ordner merken, bevor ins Compose-Verzeichnis gewechselt wird: dorthin kommt das Paket.
+caller_dir="$PWD"
 cd "$(dirname "$0")"
 
 # docker compose logs verlangt RFC 3339 oder eine Dauer: lokale Zeit mit GNU date umrechnen.
@@ -30,8 +33,18 @@ tmp="$(mktemp -d)"
 remote_core=/tmp/vorfall-ems-core.log
 remote_app=/tmp/vorfall-ems-app.log
 
+remote_zip=""
+zip_copied=0
+
+# Die per `docker compose cp` angelegten Dateien gehören root, die app läuft als ems: in /tmp
+# (Sticky-Bit) kann ems sie nicht löschen, also als root aufräumen. Das ZIP bleibt im Container,
+# solange es nicht sicher auf der VM liegt.
 cleanup() {
-  docker compose exec -T ems-app rm -f "$remote_core" "$remote_app" >/dev/null 2>&1 || true
+  local files=("$remote_core" "$remote_app")
+  if [[ "$zip_copied" == 1 && -n "$remote_zip" ]]; then
+    files+=("$remote_zip")
+  fi
+  docker compose exec -T -u root ems-app rm -f "${files[@]}" >/dev/null 2>&1 || true
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -40,6 +53,8 @@ for service in ems-core ems-app; do
   docker compose logs --no-color --timestamps --since "$VON" --until "$BIS" "$service" \
     >"$tmp/$service.log"
 done
+# mktemp-Dateien sind mit umask 077 nur für den Besitzer lesbar; ems im Container muss sie lesen.
+chmod a+r "$tmp/ems-core.log" "$tmp/ems-app.log"
 docker compose cp "$tmp/ems-core.log" "ems-app:$remote_core"
 docker compose cp "$tmp/ems-app.log" "ems-app:$remote_app"
 
@@ -51,14 +66,18 @@ fi
 output="$(docker compose exec -T ems-app python -m bindaems.tools.export_incident "${args[@]}")"
 printf '%s\n' "$output"
 
-remote_zip="$(printf '%s\n' "$output" | sed -n 's/^Paket: \(.*\) ([0-9]* Teile, [0-9]* fehlend)$/\1/p' | head -n 1)"
-if [[ -z "$remote_zip" ]]; then
+found_zip="$(printf '%s\n' "$output" | sed -n 's/^Paket: \(.*\) ([0-9]* Teile, [0-9]* fehlend)$/\1/p' | head -n 1)"
+if [[ -z "$found_zip" ]]; then
   echo "Das Werkzeug hat keinen Paketpfad gemeldet." >&2
   exit 1
 fi
-docker compose cp "ems-app:$remote_zip" .
-docker compose exec -T ems-app rm -f "$remote_zip"
+remote_zip="$found_zip"
+if ! docker compose cp "ems-app:$remote_zip" "$caller_dir/"; then
+  echo "Kopieren fehlgeschlagen. Das Paket liegt weiter im Container: ems-app:$remote_zip" >&2
+  exit 1
+fi
+zip_copied=1
 
-local_zip="$PWD/$(basename "$remote_zip")"
+local_zip="$caller_dir/$(basename "$remote_zip")"
 echo "Fertig: $local_zip"
 echo "Hinweis: Diese ZIP-Datei kannst du in das Claude-Projekt hochladen."

@@ -287,3 +287,82 @@ def test_vorfall_sh_usage_without_arguments() -> None:
         env=os.environ,
     )
     assert result.returncode == 2 and "Aufruf" in result.stderr
+
+
+_DOCKER_STUB = r"""#!/usr/bin/env bash
+# Ersatz für docker: protokolliert jeden Aufruf (ein Argument pro Zeile) und spielt die Antworten.
+{
+  printf 'CALL'
+  for a in "$@"; do printf '\t%s' "$a"; done
+  printf '\n'
+} >>"$STUB_LOG"
+if [[ "$1 $2" == "compose exec" && "$*" == *export_incident* ]]; then
+  echo "Paket: /data/vorfall/x y.zip (3 Teile, 0 fehlend)"
+elif [[ "$1 $2" == "compose cp" && "$3" != ems-app:* ]]; then
+  printf 'MODE\t%s\n' "$(stat -c %a "$3")" >>"$STUB_LOG"
+elif [[ "$1 $2" == "compose cp" && "$3" == ems-app:* ]]; then
+  printf 'zip' >"${@: -1}/$(basename "${3#ems-app:}")"
+fi
+"""
+
+
+def test_vorfall_sh_cleans_container_and_writes_package_to_callers_dir(tmp_path: Path) -> None:
+    deploy = tmp_path / "deploy"
+    deploy.mkdir()
+    script = deploy / "vorfall.sh"
+    script.write_text(SCRIPT.read_text(encoding="utf-8"), encoding="utf-8")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "docker"
+    stub.write_text(_DOCKER_STUB, encoding="utf-8")
+    stub.chmod(0o755)
+    caller = tmp_path / "caller"
+    caller.mkdir()
+    log = tmp_path / "calls.log"
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "STUB_LOG": str(log),
+    }
+    result = subprocess.run(  # noqa: S603
+        [  # noqa: S607
+            "bash",
+            str(script),
+            "2026-12-05 18:00",
+            "2026-12-05 19:00",
+            "e-Golf lädt ohne Überschuss",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+        cwd=caller,
+    )
+    assert result.returncode == 0, result.stderr
+    lines = log.read_text(encoding="utf-8").splitlines()
+    calls = [line.split("\t")[1:] for line in lines if line.startswith("CALL")]
+    # Log-Kopien sind für ems lesbar (mktemp/umask 077 allein wären 600).
+    modes = [line.split("\t")[1] for line in lines if line.startswith("MODE")]
+    assert modes and all(int(m, 8) & 0o044 == 0o044 for m in modes)
+    # Das Paket liegt im Ordner des Aufrufers, nicht neben dem Skript.
+    assert (caller / "x y.zip").is_file()
+    assert not (deploy / "x y.zip").exists()
+    # Die Notiz mit Leerzeichen kommt als ein Argument an.
+    export = next(c for c in calls if "bindaems.tools.export_incident" in c)
+    assert export[export.index("--notiz") + 1] == "e-Golf lädt ohne Überschuss"
+    # Container-Aufräumen als root (die Dateien aus `cp` gehören root, die app läuft als ems).
+    core_log = "/tmp/vorfall-ems-core.log"  # noqa: S108
+    app_log = "/tmp/vorfall-ems-app.log"  # noqa: S108
+    root_rm = [c for c in calls if c[:4] == ["compose", "exec", "-T", "-u"] and "rm" in c]
+    assert root_rm and all(c[4] == "root" for c in root_rm)
+    assert any(core_log in c for c in root_rm)
+    assert any(app_log in c for c in root_rm)
+    # Das ZIP im Container wird nach erfolgreichem Kopieren entfernt.
+    zip_removals = [c for c in root_rm if "/data/vorfall/x y.zip" in c]
+    assert zip_removals
+    copy_idx = next(
+        i
+        for i, c in enumerate(calls)
+        if c[:2] == ["compose", "cp"] and c[2].startswith("ems-app:/data")
+    )
+    assert calls.index(zip_removals[-1]) > copy_idx
