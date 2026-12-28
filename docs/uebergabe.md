@@ -1,47 +1,57 @@
 # Übergabe an die nächste Session
 
-**Stand an der Anlage (7.11.2026, geht allen älteren Angaben unten vor):** Ausgerollt ist `sha-146d7cc`
-(Stufe 1 des Sammel-Pulls am 3.11.2026, fest als `BINDAEMS_VERSION` in der `.env`), davor das
-gemeinsame Fenster vom 26.10.2026 (`d1875af`). Damit laufen 3c, 3d, 4a, 4b, 4c, 5a, 5b, 6a,
-„Kleinigkeiten“, smartENERGY-Fix, Übersicht B, Abfahrt als Uhrzeit, Sofort-Limit, Open-Meteo- und
-„Warum?“-Fix. Wallbox und Tesla sind seit 17.10.2026 live (evcc aus), **Victron seit 3.11.2026, 19:45**
-(DESS aus seit 19.10.2026, „Netzladen erlaubt“ an), die Klimaanlage im Dry-Run, „Lastmodell verwenden“
-aus. Teil 2 ist vollständig (EVCS „Verbindung unterbrochen“ am 27.10.2026, Victron 17.2-4 am
-3.11.2026).
-**Plan Lebenszeichen und USV-Reichweite** (`docs/superpowers/plans/2026-11-04-lebenszeichen-usv-reichweite.md`) ist umgesetzt und seit
-8.11.2026 auf `main`, **nicht ausgerollt** (Punkt 24 unter „Offen an der Anlage“). Nur app, UI und HA; der core
-bleibt unverändert.
-**Plan PV je Anlage und String** (`docs/superpowers/plans/2026-11-08-pv-je-anlage-und-string.md`) ist umgesetzt und seit
-8.11.2026 auf `main`, **nicht ausgerollt** (Punkt 25 unter „Offen an der Anlage“). Nur app und UI, Migration `0018`;
-der core bleibt unverändert.
-**Plan Ölheizung: Wärmebedarf messen** (`docs/superpowers/plans/2026-11-09-oelheizung-waermebedarf.md`) ist umgesetzt und seit
-10.11.2026 auf `main`, **nicht ausgerollt** (Punkt 26 unter „Offen an der Anlage“). **Core und app**, Migration `0019`;
-Quelle ist der Brenner „Anf.Brenner“ (CAN-Knoten 1, Ausgang 5) über Digital 6 des C.M.I.
-**Plan Schnee auf den Modulen** (`docs/superpowers/plans/2026-11-04-schnee-auf-den-modulen.md`) ist umgesetzt und seit
-12.11.2026 auf `main`, **nicht ausgerollt** (Punkt 28 unter „Offen an der Anlage“). Nur app, UI und HA,
-keine Migration, keine Änderung an `config.yaml`; der core bleibt unverändert.
-**Plan Netzladen auf Vorrat verhindern** (`docs/superpowers/plans/2026-11-14-netzladen-auf-vorrat.md`) ist umgesetzt und seit
-16.11.2026 auf `main`, **nicht ausgerollt** (Punkt 29 unter „Offen an der Anlage“). Nur app, keine Migration,
-keine Änderung an `config.yaml`; der core bleibt unverändert. Der Restwertfaktor steht an der Anlage seit 14.11.2026, 19:31 auf 0,6.
-**Plan Auswärts laden im Fahrverhalten** (`docs/superpowers/plans/2026-11-21-auswaerts-laden.md`) ist umgesetzt und seit 23.11.2026 auf `main`, **nicht ausgerollt** (Punkt 30 unter „Offen an der Anlage“). Nur app und UI, keine Migration; der core bleibt unverändert.
-**Plan Fernzugriff mit Client-Zertifikaten** (`docs/superpowers/plans/2026-11-23-fernzugriff-client-zertifikate.md`) ist umgesetzt und seit 23.11.2026 auf `main`, nicht ausgerollt (Punkt 31 unter „Offen an der Anlage“). Nur app, keine Migration; der core bleibt unverändert, ab Werk aus (`app.client_cert.required: false`).
-**Plan Vorfall-Paket** (`docs/superpowers/plans/2026-12-06-vorfall-paket.md`) ist umgesetzt und seit 06.12.2026 auf `main`, **nicht ausgerollt** (Punkt 32 unter „Offen an der Anlage“). Nur app, UI und `deploy/vorfall.sh`, keine Migration; der core bleibt unverändert.
+**Stand an der Anlage (28.12.2026, geht allen älteren Angaben unten vor):** Ausgerollt ist
+`sha-5c35edb` (Stufe 2 des Sammel-Pulls am 24.11.2026 abends, fest als `BINDAEMS_VERSION` in der
+`.env`), davor Stufe 1 am 3.11.2026 (`sha-146d7cc`) und das gemeinsame Fenster vom 26.10.2026
+(`d1875af`). Damit laufen 3c, 3d, 4a, 4b, 4c, 5a, 5b, 5c, 6a, „Kleinigkeiten“, smartENERGY-Fix,
+Übersicht B, Abfahrt als Uhrzeit, Sofort-Limit, Open-Meteo- und „Warum?“-Fix und aus Stufe 2
+Standard-Lademodus, Vorklimatisieren, Akku ins Auto, Diagramme und Verständlichkeit, Ladeauswahl beim
+Anstecken, EVCS-Selbststart, Netzgrenze je Phase mit Nachladen auf die Reserve, Unwetter-Reserve
+(Schalter aus), Betrieb im Blick, Lebenszeichen und USV-Reichweite, PV je Anlage und String,
+Ölheizung, Phasenzuordnung, Schnee auf den Modulen, Netzladen auf Vorrat, Auswärts laden und der Code
+für den Fernzugriff (ab Werk aus), also die Punkte 14 bis 31 unter „Offen an der Anlage“ (Migrationen
+`0015` bis `0019`). Im Fenster sind die Datenbank gesichert, `outage_floor_soc_pct: 0` und
+`oil_burner` in der `config.yaml` und die Ping-URL in der `.env` eingetragen. Eingerichtet sind die
+PV-Anlage „Huawei“ mit den Strings „Süd“ und „West“ und die Ölheizung (Brennerwert kommt an);
+Lebenszeichen und Blueprint sind getestet.
+
+| Aktor oder Schalter | Stand |
+|---|---|
+| `wallbox.evcs`, `vehicle.tesla` | live seit 17.10.2026, evcc aus |
+| `victron` | live seit 3.11.2026, 19:45; DESS aus seit 19.10.2026, „Netzladen erlaubt“ an |
+| `thermal.klima` | live seit 3.11.2026, 20:00 |
+| „Lastmodell verwenden“ | aus (Schattenbetrieb) |
+| „Unwetter-Reserve“ | aus (ab Werk); vor der Gewittersaison einschalten |
+| Peak Shaving am Victron | am 11.11.2026 aus, seit 7.12.2026 wieder an |
+| Restwertfaktor | am 14.11.2026 auf 0,6 gestellt, am 21.12.2026 stand er wieder auf 0,9 (Empfehlung 0,6 und „Neu planen“) |
+
+Erledigt seit dem 7.11.2026: Klimaanlage live (3.11.2026), Geplantes Laden ausprobiert und die zwei
+offenen Teile der Abnahme Phase 4 (7.12.2026), die Prüfungen nach dem Ausrollen (Anlagenliste B5,
+7.12.2026), Stufe 2 (24.11.2026).
+
+**Nicht ausgerollt** ist nur der **Plan Vorfall-Paket** (`docs/superpowers/plans/2026-12-06-vorfall-paket.md`,
+seit 06.12.2026 auf `main`, Punkt 32 unter „Offen an der Anlage“): nur app, UI und
+`deploy/vorfall.sh`, keine Migration; der core bleibt unverändert. Er kommt mit dem nächsten
+gemeinsamen Pull von core und app.
+
 Offen an der Anlage, in dieser Reihenfolge:
 
-1. Die ersten Tage mit Victron live beobachten (Zeitplan „Der core führt den Plan aus.“, Netzladen nur
-   nachts wie geplant).
-2. Klimaanlage live schalten (die 7 Tage Dry-Run seit 26.10.2026 sind um).
-3. Geplantes Laden einmal ausprobieren und die zwei offenen Teile der Abnahme Phase 4.
-4. Den OeMAG-Wert für Oktober im Tarif eintragen.
-5. **17.11.2026:** `export_days` und `scenario_days` über 18.10. bis 16.11.2026 (Abnahme Phase 3) und
-   die Abnahme der Statistik (4a).
-6. **Ab 23.11.2026:** die Abnahmen 5a und 5b auswerten (28 Tage ab 26.10.2026), dann Stufe 2 des
-   Sammel-Pulls (5c, Standard-Lademodus, Vorklimatisieren, Akku ins Auto, Punkte 18 bis 22 und, sobald auf `main`, 26 Ölheizung, dazu 28 Schnee auf den Modulen und, sobald auf `main`, 29 Netzladen auf Vorrat und 30 Auswärts laden und, sobald auf `main`, 31 Fernzugriff; bei 22
-   bleibt der Schalter „Unwetter-Reserve“ aus, bis Binda ihn einschaltet). Vorher
-   in Influx prüfen, dass `wallbox.evcs.start_stop` am 05.11. um ~16:19 auf 1 sprang (Punkt 20). Nie nur
-   `ems-app` ziehen; core und app immer gemeinsam mit fester Version.
-7. Wann es passt: die Reste der Abnahme Phase 1 (1 bis 3 und 4.1), die manuellen Punkte von Teil 1
-   (17.1-3, 17.1-12) und die Log-Zeile der Probe vom 11.10.2026.
+1. Die Prüfliste nach Stufe 2 abschließen (`sammel-pull.md`, Stufe 2, D und E): 5c, Standard-Lademodus,
+   Vorklimatisieren, Akku ins Auto, Netzgrenze je Phase, Betriebscheck und Tagesbericht, Ladeauswahl,
+   Phasenzuordnung, Schnee; dazu die Proben Netzladen auf Vorrat (Punkt 29) und Auswärts laden
+   (Punkt 30).
+2. Die Abnahme 6a, Abschnitt 4 (7 Tage Klimaanlage live seit 3.11.2026), und den Bericht schicken.
+3. Den OeMAG-Wert für Oktober im Tarif eintragen, dann `export_days` und `scenario_days` über 18.10.
+   bis 16.11.2026 (Abnahme Phase 3) und die Abnahme der Statistik (4a).
+4. Die Abnahmen 5a und 5b auswerten (28 Tage ab 26.10.2026); danach 5c Teil A und Teil B
+   (`docs/verification/abnahme-phase-5a.md`, `…-5b.md`, `…-5c.md`).
+5. Mit dem nächsten gemeinsamen Pull das Vorfall-Paket ausrollen (Punkt 32). Nie nur `ems-app`
+   ziehen; core und app immer gemeinsam mit fester Version.
+6. Wann es passt: die Reste der Abnahme Phase 1 (1 bis 3 und 4.1), die manuellen Punkte von Teil 1
+   (17.1-3, 17.1-12) und die Log-Zeile der Probe vom 11.10.2026. Aus der Welle „Kleinigkeiten“ noch
+   zu bestätigen: `mode=ro` für `export_days` und die Probe mit `docker stop` (Exitcode 143).
+7. Die Verdrehung der Phasen an den Multis und der EVCS (Befund 4.11.2026) behebt der Elektriker;
+   bis dahin kann die Warnung `wiring.multi_phases` erscheinen (Punkt 27).
 
 Die Schritte im Einzelnen führt der Betreiber in seiner Anlagenliste
 `/mnt/project-files/anlage/befehle-nach-3c.md` und in `/mnt/project-files/anlage/sammel-pull.md`
@@ -1228,16 +1238,14 @@ Spec: 8.3, Regel 7, „Stand Plan Phasenzuordnung“. Betrieb: `docs/betrieb.md`
   Geprüft wird mit ruff, mypy strict (auch für den Watchdog), import-linter (4 Verträge), pytest
   mit Abdeckungsgrenzen (≥ 75 % insgesamt, ≥ 90 % für `core/safety`, `core/control` und
   `core/actuators`), Vitest mit svelte-check, Prettier und ESLint; dazu E2E mit Playwright.
-- **Offen (Stand 7.11.2026):** an der Anlage die Liste im Kopf dieser Datei („Stand an der
-  Anlage“). Ausgerollt sind 3c, 3d, 4a, 4b, 4c, 5a, 5b, 6a, „Kleinigkeiten“, Übersicht B, Abfahrt als
-  Uhrzeit und Sofort-Limit; Victron ist seit 3.11.2026 live. Noch nicht ausgerollt (Stufe 2 ab
-  23.11.2026): 5c, Standard-Lademodus, Vorklimatisieren, „Akku ins Auto, wenn er übrig ist“ (Schalter
-  erst jetzt, mit Victron live, sinnvoll), Punkt 18, Ladeauswahl beim Anstecken (19) und
-  Selbststart an der EVCS (20). Abnahmen: Phase 3 und Statistik am 17.11.2026,
-  5a und 5b ab 23.11.2026, 6a mit dem Live-Schalten der Klimaanlage, danach 5c Teil A und Teil B
-  (`docs/verification/abnahme-phase-5a.md`, `…-5b.md`, `…-5c.md`). Aus der Welle „Kleinigkeiten“ an der
-  Anlage noch zu bestätigen: `mode=ro` für `export_days` auf der WAL-Datenbank im Compose-Volume und die
-  Probe mit `docker stop` (Exitcode 143).
+- **Offen (Stand 28.12.2026):** an der Anlage die Liste im Kopf dieser Datei („Stand an der
+  Anlage“). Ausgerollt ist seit 24.11.2026 Stufe 2 (`sha-5c35edb`, Punkte 14 bis 31), alle Aktoren
+  sind live (Victron und Klimaanlage seit 3.11.2026). Noch nicht ausgerollt ist nur das
+  Vorfall-Paket (32). Offen sind die Prüfliste nach Stufe 2 (`sammel-pull.md`, D und E), die Abnahmen
+  6a (Abschnitt 4), Phase 3 und Statistik (mit dem OeMAG-Wert für Oktober), 5a und 5b, danach 5c
+  Teil A und Teil B (`docs/verification/abnahme-phase-5a.md`, `…-5b.md`, `…-5c.md`). Aus der Welle
+  „Kleinigkeiten“ an der Anlage noch zu bestätigen: `mode=ro` für `export_days` auf der WAL-Datenbank
+  im Compose-Volume und die Probe mit `docker stop` (Exitcode 143).
   Im Code, Plan 5c: Die Betriebsbits der Klimaanlage (`running`, `heating`, `cooling`, `venting`)
   stehen nur bei Änderung in InfluxDB, `raw` hält 90 Tage; ändert sich ein Bit über 90 Tage nicht (ohne
   Neustart des core), fehlt sein Wert vor dem Fenster, die Viertelstunden bekommen keine Betriebsart,
@@ -1863,7 +1871,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
        damit den Akku (17.2-4 schreibt nur den Override), während evcc die EVCS regelt; den Tesla
        berührt keiner der Schritte. Notiere die Zeit, damit du die Entscheidungen dieser Zeit beim
        Vergleich mit evcc ausnimmst.
-  4. **Erledigt:** DESS aus seit 19.10.2026, Victron live seit 3.11.2026, 19:45. Offen: die ersten Tage beobachten. Ursprünglich: **Victron in den Dry-Run und live, mit 2 Wochen Dry-Run der Planausführung** (Design 2c-2, 11.1;
+  4. **Erledigt:** DESS aus seit 19.10.2026, Victron live seit 3.11.2026, 19:45. Ursprünglich: **Victron in den Dry-Run und live, mit 2 Wochen Dry-Run der Planausführung** (Design 2c-2, 11.1;
      Plan 3c, Entscheidung 14; Betriebshandbuch, „Akku und Spitzen“, „Victron in den Dry-Run und
      live“), in dieser Reihenfolge (nach dem Ausrollen, Punkt 1, bei dem der core neu startet):
      1. **DESS aus für den Dry-Run,** für die ganzen 2 Wochen: Solange DESS an ist, ist Victron
@@ -1998,7 +2006,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
         die Wallbox-Zähler als `energy` ankommen, zeigt die erste Nacht. Die Belegung der Wallboxen
         kommt aus Health (`wallboxes[].occupant`, 10-s-Takt): Ohne Regelbetrieb steht dort niemand,
         und alle Sessions heißen „Unbekannt“ (der Steckzustand kommt aber auch dann).
-  7. **Ausgerollt am 26.10.2026; offen:** Geplantes Laden ausprobieren und die zwei offenen Teile der Abnahme Phase 4. Ursprünglich: **Geplantes Laden (Plan 4b) ausrollen**, **im gemeinsamen Fenster nach dem 25.10.2026** (Entscheidung vom 22.10.2026); das ist ein
+  7. **Ausgerollt am 26.10.2026; erledigt am 7.12.2026:** Geplantes Laden ausprobiert und die zwei offenen Teile der Abnahme Phase 4. Ursprünglich: **Geplantes Laden (Plan 4b) ausrollen**, **im gemeinsamen Fenster nach dem 25.10.2026** (Entscheidung vom 22.10.2026); das ist ein
      Schritt des Betreibers (Entscheidung 17 des Plans), und nichts geht dabei von selbst live. Die
      Images enthalten 4b seit dem 19.10.2026 (`latest`). Die Schritte stehen
      im Betriebshandbuch, „Laderegelung“, „Geplantes Laden ausrollen (Plan 4b)“:
@@ -2023,7 +2031,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
      7. **Rückweg:** Ein core vor 4b liest die gespeicherte Absicht nicht, sobald sie Ziel, Abfahrt
         oder Autos im Plan trägt, und startet ohne Absicht mit dem Alarm `intent.file`
         (Betriebshandbuch 4, „Rollback auf einen Stand vor Plan 4b“).
-  8. **Ausgerollt am 26.10.2026, Teil 2 `thermal` bestanden; offen:** live schalten, Abnahme 6a. Ursprünglich: **Klimaanlage (Plan 6a) ausrollen**, mit 4b im gemeinsamen Fenster nach dem 25.10.2026;
+  8. **Ausgerollt am 26.10.2026, Teil 2 `thermal` bestanden, live seit 3.11.2026, 20:00; offen:** Abnahme 6a, Abschnitt 4. Ursprünglich: **Klimaanlage (Plan 6a) ausrollen**, mit 4b im gemeinsamen Fenster nach dem 25.10.2026;
      das ist ein Schritt des Betreibers, und nichts geht dabei von selbst live. Die Schritte stehen im
      Betriebshandbuch, „Klimaanlage (Phase 6a)“, und in `docs/verification/abnahme-phase-6a.md`:
      1. **Netz:** Routing und Firewall für UDP 5442 zwischen 192.168.81.0/24 (C.M.I.) und
@@ -2122,7 +2130,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       **Seit 28.10.2026 enthält `main` (und damit `latest`) auch Plan 5c:** Ein Pull von `latest` bringt dann auch 5c mit
       der Migration `0015`; vorher die Datenbank sichern wie in Punkt 14, Schritt 2. Wer das Sofort-Limit vor dem 22.11.2026
       ohne 5c will, setzt `BINDAEMS_VERSION=sha-146d7cc` (der Stand von `main` davor).
-  14. **Offen, mit Stufe 2 ab 23.11.2026.** **Vorheizen und Vorkühlen (Plan 5c) ausrollen**, frühestens nach den Abnahmen 5a und 5b am
+  14. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Vorheizen und Vorkühlen (Plan 5c) ausrollen**, frühestens nach den Abnahmen 5a und 5b am
       22.11.2026 und nicht während des Wechsels von Victron auf live; wann, entscheidet der Betreiber (Plan
       5c, Entscheidung 15), (seit 28.10.2026 auf `main`).
       Anders als ein Pull nur von `ems-app` ändert 5c den core (der Planwert in der Absicht), core und app
@@ -2141,7 +2149,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
          (14 Heiztage, Daten seit dem 26.10.2026).
       6. **Abnahme Teil B:** nach Teil A, nach der Abnahme 6a (Aktor live) und nur auf Entscheidung des
          Betreibers: Schalter an, 14 Tage live.
-  15. **Offen, mit Stufe 2 ab 23.11.2026.** Anders als unten steht, nie nur `ems-app` ziehen: core und app gemeinsam mit fester Version. **Standard-Lademodus (Plan Standard-Lademodus) ausrollen und die Standards wählen:** nur `ems-app` (kein core, **keine Migration,
+  15. **Ausgerollt mit Stufe 2 am 24.11.2026.** Anders als unten steht, nie nur `ems-app` ziehen: core und app gemeinsam mit fester Version. **Standard-Lademodus (Plan Standard-Lademodus) ausrollen und die Standards wählen:** nur `ems-app` (kein core, **keine Migration,
       keine ACL-Zeile, kein Element in Home Assistant**), jederzeit; noch nicht auf `main`, wann integriert und ausgerollt wird,
       entscheidet der Betreiber. Vorschlag: mit dem nächsten Pull von `ems-app`
       (`cd /opt/bindaems && docker compose pull ems-app && docker compose up -d --no-deps ems-app`; der Regelbetrieb braucht dafür nicht aus).
@@ -2151,7 +2159,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       Danach prüfen: Auto an einem Ladepunkt mit einem Standard abstecken, im Änderungsprotokoll steht ein Eintrag mit dem Urheber
       „Standard-Lademodus“ und der Quelle `system`, und auf „Laden“ steht der neue Modus. Der Rückweg steht in `docs/betrieb.md`,
       Abschnitt 4, „Rollback auf einen Stand vor dem Standard-Lademodus“.
-  16. **Offen, mit Stufe 2 ab 23.11.2026.** **Vorklimatisieren über die Wallbox (Plan Vorklimatisieren) ausrollen:** core **und** app gemeinsam, mit dem nächsten
+  16. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Vorklimatisieren über die Wallbox (Plan Vorklimatisieren) ausrollen:** core **und** app gemeinsam, mit dem nächsten
       gemeinsamen Pull (`cd /opt/bindaems && docker compose pull && docker compose up -d`); der core sendet neue Grund-Codes, die app
       kennt ihren Text (ein alter UI-Stand zeigt nur den Code). **Keine Migration, keine Änderung der Absicht, keine ACL-Zeile, kein
       Schritt an `config.yaml`** (der Schalter `climate_via_wallbox` ist ab Werk an). Seit dem 28.10.2026 auf `main`; wann
@@ -2166,7 +2174,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       ansehen und den Befund weitergeben, bevor der Schalter geändert wird. Der Rückweg steht in `docs/betrieb.md`, Abschnitt 4
       („Rollback auf einen Stand vor dem Vorklimatisieren über die Wallbox“): `climate_via_wallbox` aus `config.yaml` entfernen,
       falls eingetragen, dann den core zurückrollen.
-  17. **Offen, mit Stufe 2 ab 23.11.2026.** **Akku ins Auto, wenn übrig (Plan „Akku ins Auto, wenn er übrig ist“) ausrollen:** core **und** app gemeinsam (jeder
+  17. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Akku ins Auto, wenn übrig (Plan „Akku ins Auto, wenn er übrig ist“) ausrollen:** core **und** app gemeinsam (jeder
       Plan-Slot der Absicht hat die neuen Felder `ev_battery_w` und `now_battery`, ein alter core lehnt sie ab,
       `extra="forbid"`), **keine Migration, keine ACL-Zeile, keine Änderung an `config.yaml`**. Seit dem 28.10.2026 auf `main`;
       wann ausgerollt wird, entscheidet der Betreiber. Vorschlag: mit dem
@@ -2188,7 +2196,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       Einstellungen vor dem Rollback als YAML exportieren, `planning.car_battery_allowed` löschen und danach importieren
       (`docs/betrieb.md`, Abschnitt 4, „Rollback auf einen Stand vor Akku ins Auto“; zusammen mit dem Rollback vor dem
       Standard-Lademodus beide Schlüssel löschen).
-  18. **Offen, mit Stufe 2 ab 23.11.2026.** **Diagramme und Plantexte, Verständlichkeit und Design sowie Akku-kWh über Reserve ausrollen:** nur `ems-app` (kein core, **keine Migration, keine ACL-Zeile,
+  18. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Diagramme und Plantexte, Verständlichkeit und Design sowie Akku-kWh über Reserve ausrollen:** nur `ems-app` (kein core, **keine Migration, keine ACL-Zeile,
       keine Änderung an `config.yaml`**), mit dem nächsten Sammel-Pull (`cd /opt/bindaems && docker compose pull && docker compose up -d`),
       **nie allein** (`ems-app` wird nicht einzeln gezogen); wann, entscheidet der Betreiber. Alle drei kommen mit demselben Pull. Danach am Handy ansehen: **Übersicht** und **Zeitplan** (Legende als antippbare Chips unter dem Diagramm, „jetzt“ an
       der Linie, im Akku-Diagramm die Zeile „Akku HH:MM–HH:MM: …“ im Tooltip, „Netzladen“ und „Halten“ lassen sich ausblenden); Pläne von vor dem
@@ -2199,7 +2207,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       Tagesbilanz und in den Dialogen „Live schalten…“ und „Auf Dry-Run…“.
       In der Hausakku-Kachel der Übersicht steht unter „≈ … von … kWh“ neu „≈ … kWh über Reserve“ (an oder unter der Reserve „nichts über Reserve“).
       Mit demselben Pull kommt „Autarkie nicht negativ“: Verlauf → Tagesbilanz zeigt für den 02.11. „0 %“ statt „-3 %“, ebenso „Autarkie heute“ in HA an Tagen mit Netzladung.
-  19. **Ladeauswahl beim Anstecken (Plan „Ladeauswahl beim Anstecken“) ausrollen:** nur `ems-app` neu (kein core, **keine Migration, keine
+  19. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Ladeauswahl beim Anstecken (Plan „Ladeauswahl beim Anstecken“) ausrollen:** nur `ems-app` neu (kein core, **keine Migration, keine
       ACL-Zeile, keine Änderung an `config.yaml`**), mit Stufe 2 des Sammel-Pulls (ab 23.11.2026, `anlage/sammel-pull.md` im Projektordner),
       **nie allein**; bis dahin nichts an der Anlage. Danach **Blueprint neu kopieren, einmal anstecken, Knopf probieren:**
       `bindaems_benachrichtigungen.yaml` aus dem Projektordner `ha-benachrichtigungen/` nach `/config/blueprints/automation/bindaems/` kopieren
@@ -2210,7 +2218,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       bleibt der Sensor stehen, lösche je Fahrzeug die gehaltenen Topics mit `mosquitto_pub -r -n -t
       homeassistant/sensor/bindaems/<objekt-id>_charge_estimate/config`, ebenso `bindaems/state/<objekt-id>_charge_estimate` und
       `bindaems/state/<objekt-id>_charge_estimate/attributes`.
-  20. **Selbststart an der EVCS (Plan EVCS-Selbststart) ausrollen:** core **und** app gemeinsam (die app liest `config.yaml` mit, die neuen
+  20. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Selbststart an der EVCS (Plan EVCS-Selbststart) ausrollen:** core **und** app gemeinsam (die app liest `config.yaml` mit, die neuen
       Schlüssel `control.evcs_against_s` und `control.evcs_against_retry_s` kennt ein alter Stand nicht, `extra="forbid"`), **keine Migration,
       keine ACL-Zeile, kein Schritt an `config.yaml`** (ohne Eintrag gelten 60 s und 300 s), mit Stufe 2 des Sammel-Pulls (ab 23.11.2026),
       nie allein. **Rückweg:** Wer `control.evcs_against_s`/`evcs_against_retry_s` in `config.yaml` einträgt, entfernt sie vor einem Rollback des core (`extra="forbid"`). **Vorher prüft Binda in Grafana/Influx** (Explore, InfluxDB, Zeitraum 05.11.2026 14:00 bis 20:30), dass
@@ -2219,7 +2227,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       Bleibt `start_stop` auf 0, gilt die Annahme des Plans (Entscheidung 1) nicht: Dann wird der Fix nicht ausgerollt, und ein eigener Plan
       klärt, wie die EVCS trotz „aus“ laden konnte. Stand der Anlage: **EVCS: Autostart aus seit 05.11.2026** (20:55, in VictronConnect;
       Betrieb: `docs/betrieb.md`, „Laderegelung“, „Hinweise für die Anlage“); der Fix bleibt das Sicherheitsnetz.
-  21. **Netzgrenze je Phase ausrollen:** kommt mit Stufe 2 (ab 23.11.2026), `ems-app` **und** `ems-core` zusammen (Task 6 ändert auch die Planprüfung im core;
+  21. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Netzgrenze je Phase ausrollen:** kommt mit Stufe 2 (ab 23.11.2026), `ems-app` **und** `ems-core` zusammen (Task 6 ändert auch die Planprüfung im core;
       jede Absicht der neuen app trägt `reserve_recharge` in der Absicht jedes Plan-Slots, ein alter core lehnt sie ab, `extra="forbid"`),
       **keine Migration, keine ACL-Zeile, keine Änderung an `config.yaml`**; mit dem nächsten Sammel-Pull, **nie allein**; wann, entscheidet der Betreiber.
       Danach auf der Seite **Zeitplan** beobachten: Laden Tesla und e-Golf zusammen nur, wenn es je Phase reicht (4370 W)? Der Netzbezug einer
@@ -2234,7 +2242,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       **Rückweg nur mit `ems-core` und `ems-app` zusammen:** Der neue core schreibt `reserve_recharge` in jeden Plan-Slot der `intent.json`; ein
       alter core liest sie nicht (`extra="forbid"`) und startet ohne Absicht (Alarm `intent.file` „Gespeicherte Absicht unlesbar“, Regelbetrieb aus),
       bis die alte app die nächste Absicht sendet (oder das Feld per Skript aus `intent.json` entfernt ist, ebenda). Ein alter core mit der neuen app lehnt jede Absicht ab.
-  22. **Unwetter-Reserve ausrollen** (Entscheidung 13): nach den Abnahmen, **nicht vor dem 23.11.2026**, mit oder nach Stufe 2 (mit Punkt 21),
+  22. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Unwetter-Reserve ausrollen** (Entscheidung 13): nach den Abnahmen, **nicht vor dem 23.11.2026**, mit oder nach Stufe 2 (mit Punkt 21),
       `ems-core` **und** `ems-app` zusammen wie immer, mit dem nächsten Sammel-Pull (`cd /opt/bindaems && docker compose pull && docker compose up -d`),
       **nie allein**; wann, entscheidet der Betreiber. Der core bekommt keinen geänderten Code; **keine Migration, keine ACL-Zeile, keine
       Änderung an `config.yaml`**, an der Anlage ist nichts umzustellen (die Warn-API braucht keinen Schlüssel, `site.location` steht schon in
@@ -2247,14 +2255,14 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       Auslöser `storm` nicht (`extra="forbid"`); vor einem Rollback exportieren, den Block `storm:` löschen und danach importieren
       (`docs/betrieb.md`, Abschnitt 4, „Rollback auf einen Stand vor der Unwetter-Reserve“). **Vor dem Einschalten** den Befund „Regel R nach dem
       Aufladen“ ansehen (unter „Bewusst offen gelassen“, nach Plan „Netzladen auf Vorrat“): in seltenen Unwetterhorizonten ein Ersatzplan, schon auf `main`.
-  23. **Betrieb im Blick ausrollen:** mit Stufe 2 des Sammel-Pulls (ab 23.11.2026), `ems-core` **und** `ems-app` zusammen wie immer, **nie
+  23. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Betrieb im Blick ausrollen:** mit Stufe 2 des Sammel-Pulls (ab 23.11.2026), `ems-core` **und** `ems-app` zusammen wie immer, **nie
       allein**; der core bekommt keinen geänderten Code. **Migration `0016`** (läuft beim Start der app von selbst), keine ACL-Zeile, keine
       Änderung an `config.yaml`. Danach den Blueprint `bindaems_benachrichtigungen.yaml` aus dem Projektordner `ha-benachrichtigungen/` neu
       kopieren (Titel „Tagesbericht“; mit Punkt 19 zusammen). Prüfen: Seite **Betrieb** zeigt den Betriebscheck, in HA gibt es den Sensor
       „Betriebscheck“, am nächsten Morgen um 07:30 kommt „BindaEMS Tagesbericht“ (Einstellungen → „Tagesbericht“). Vor einem Rollback die
       Einstellungen als YAML exportieren, den Schlüssel `ops` löschen, die Datenbank auf `0015` zurücknehmen und danach importieren
       (`docs/betrieb.md`, Abschnitt 4, „Rollback auf einen Stand vor Betrieb im Blick“).
-  24. **Lebenszeichen und USV-Reichweite ausrollen:** nur mit dem Sammel-Pull, `ems-core` **und** `ems-app` zusammen, **nie `ems-app` allein**
+  24. **Ausgerollt mit Stufe 2 am 24.11.2026.** **Lebenszeichen und USV-Reichweite ausrollen:** nur mit dem Sammel-Pull, `ems-core` **und** `ems-app` zusammen, **nie `ems-app` allein**
       (die app liest die neuen Felder aus der `config.yaml`, die der core mitliest), **nicht vor dem 23.11.2026** (mit Stufe 2). **Migration `0017`**
       (Tabelle `grid_outage`, läuft beim Start der app von selbst; setzt `0016` aus Punkt 23 voraus). Vorher: (a) auf der Seite System in der
       Signaltabelle prüfen, dass `consumption_output.l1..l3.power_w` Werte haben, sonst bleibt die Reichweite „zu wenig Daten“; (b) nach dem Sammel-Pull
@@ -2264,7 +2272,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       „USV und Netzausfälle“ und Baustein „Lebenszeichen“; app stoppen, nach höchstens 15 min kommt die Meldung. Das Protokoll der Netzausfälle
       beginnt erst mit dem Ausrollen. Schritte im Einzelnen: `docs/betrieb.md`, Abschnitt 7, „Lebenszeichen einrichten“. Rückweg: die Felder
       aus der `config.yaml` nehmen, die Datenbank auf `0016` zurücknehmen.
-  25. **PV je Anlage und String ausrollen:** nur app und UI, mit Stufe 2 des Sammel-Pulls (ab 23.11.2026), `ems-core` **und** `ems-app` zusammen mit fester
+  25. **Ausgerollt mit Stufe 2 am 24.11.2026.** **PV je Anlage und String ausrollen:** nur app und UI, mit Stufe 2 des Sammel-Pulls (ab 23.11.2026), `ems-core` **und** `ems-app` zusammen mit fester
       Version, **nie `ems-app` allein**; Datenbank vorher sichern. **Migration `0018`** (Tabellen `pv_source` und `pv_source_day`, läuft beim Start der app
       von selbst; setzt `0017` aus Punkt 24 voraus), keine ACL-Zeile, keine Änderung an `config.yaml`; nichts an der Anlage wird geschaltet. Danach:
       (a) in Home Assistant prüfen, dass die InfluxDB-Integration die Template-Sensoren der Strings schreibt (`include`); (b) in der UI auf der Seite
@@ -2273,7 +2281,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       1.1.2025 im Hintergrund nach (`pv-days-fill`, ohne Neustart, einige Minuten), ein geändertes Signal rechnet die Tage des Eintrags neu.
       Prüfen: Summe „Strings zusammen“ liegt etwas über der Anlage (DC gegen AC), „Nicht zugeordnet“ ist klein, ein Monat zeigt vor den
       Template-Sensoren „–“. Rückweg: die Datenbank auf `0017` zurücknehmen. Betrieb: `docs/betrieb.md`, „PV-Anlagen“.
-  26. **Ölheizung: Wärmebedarf ausrollen:** umgesetzt und seit 10.11.2026 auf `main`, **nicht ausgerollt**;
+  26. **Ölheizung: Wärmebedarf ausrollen:** umgesetzt und seit 10.11.2026 auf `main`, **ausgerollt mit Stufe 2 am 24.11.2026**;
       mit Stufe 2 des Sammel-Pulls (ab 23.11.2026). **Core und app** zusammen mit fester Version, nie `ems-app` allein (der core muss das neue Feld `oil_burner`
       kennen, sonst lehnt er die `config.yaml` ab). **Migration `0019`** (Tabelle `heating_day`, läuft beim Start der app von selbst; setzt `0018` aus Punkt 25 voraus,
       oder die nächste freie Nummer), Datenbank vorher sichern. Nichts wird geschaltet, der Brenner wird nur gelesen. Die Quelle ist die **Anforderung** „Anf.Brenner“,
@@ -2284,7 +2292,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       27 kW und 2,9 l/h eintragen, optional den Ölpreis; (5) Gegenprobe über den Winter: die gerechneten Liter mit dem Tank vergleichen; liegt er deutlich darunter,
       Werte nicht ändern, sondern das Verhältnis notieren (Folgeplan „Korrekturfaktor“). Prüfen: Statistik zeigt „Heizung“ und „Wärmebedarf“, ab 14 kalten Tagen ein
       Ergebnis. Rückweg: Zeile `oil_burner` aus der `config.yaml`, `docker compose restart ems-core ems-app`, Datenbank auf `0018` zurücknehmen. Betrieb: `docs/betrieb.md`, „Ölheizung: Wärmebedarf“.
-  27. **Phasenzuordnung melden ausrollen:** umgesetzt und seit 12.11.2026 auf `main`, **nicht ausgerollt**;
+  27. **Phasenzuordnung melden ausrollen:** umgesetzt und seit 12.11.2026 auf `main`, **ausgerollt mit Stufe 2 am 24.11.2026**;
       kommt mit Stufe 2 (ab 23.11.2026), **nur `ems-core` ändert sich**, mit dem nächsten Sammel-Pull;
       **keine Migration, keine ACL-Zeile, keine Änderung an `config.yaml`**; wann, entscheidet der Betreiber. Nichts wird geschaltet, die Warnungen sperren nichts.
       Danach beobachten, ob „Phasen von Multi und Netzzähler passen nicht zusammen: …“ erscheint, solange der e-Golf lädt und die Verdrehung noch nicht
@@ -2294,7 +2302,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       Praxis zeigt er sich daher oft erst, wenn der Multi behoben ist. Die Verdrehung selbst behebt der Elektriker
       (Befund vom 4.11.2026, `docs/betrieb.md`, „Laderegelung“, „Hinweise für die Anlage“). Auf einen `wiring.*`-Alarm bei richtig angeschlossener Anlage achten
       (etwa nach dem Besuch des Elektrikers): Das wäre ein Befund an der Prüfung, nicht an der Anlage.
-  28. **Schnee auf den Modulen ausrollen:** umgesetzt und seit 12.11.2026 auf `main`, **nicht ausgerollt**;
+  28. **Schnee auf den Modulen ausrollen:** umgesetzt und seit 12.11.2026 auf `main`, **ausgerollt mit Stufe 2 am 24.11.2026**;
       kommt mit dem nächsten Sammel-Pull (Stufe 2 ab 23.11.2026, sonst der danach), `ems-core` **und** `ems-app` gemeinsam mit fester Version,
       **nie `ems-app` allein** (der core bekommt keinen geänderten Code). **Keine Migration, keine ACL-Zeile, keine Änderung an `config.yaml`**;
       nichts wird geschaltet. Der Schalter „Schnee erkennen“ (Einstellungen → „PV-Modell“) ist ab Werk an. Am **ersten Schneetag** den
@@ -2305,7 +2313,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       Ein älteres Image liest Einstellungsversionen mit `pv_model.snow_detection` nicht (`extra="forbid"`); vor einem Rollback die Einstellungen
       exportieren, den Schlüssel löschen und danach importieren (`docs/betrieb.md`, Abschnitt 4, „Rollback auf einen Stand vor Schnee auf den Modulen“).
       Betrieb: `docs/betrieb.md`, „Prognosen“, „Schnee auf den Modulen“.
-  29. **Netzladen auf Vorrat verhindern ausrollen:** umgesetzt und seit 16.11.2026 auf `main`, **nicht ausgerollt**;
+  29. **Netzladen auf Vorrat verhindern ausrollen:** umgesetzt und seit 16.11.2026 auf `main`, **ausgerollt mit Stufe 2 am 24.11.2026**;
       kommt mit Stufe 2 (ab 23.11.2026), **nur `ems-app` ändert sich** (Planung), mit dem nächsten Sammel-Pull und fester Version, core und app wie immer gemeinsam gezogen;
       **keine Migration, keine neue Einstellung, keine Änderung an `config.yaml`**. Nichts wird geschaltet. Gespeicherte Eingangsdaten ohne `end_need_kwh`
       laden mit `None` (keine Grenze). **Stand an der Anlage:** Binda hat am 14.11.2026, 19:31 den Restwertfaktor auf **0,6** gestellt (Standard 0,9); der Plan
@@ -2321,7 +2329,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       nach 30 Tagen aus der Planablage fallen; so lange fehlen sie im Verlauf und im Vergleich Plan gegen Ist. Beides harmlos, nichts von Hand löschen
       (`docs/betrieb.md`, Abschnitt 4, „Rollback auf einen Stand vor Netzladen auf Vorrat“). Betrieb: `docs/betrieb.md`, „Planung“, „Erklärungen“;
       Spec: 5.5 und 9.6, „Stand Plan Netzladen auf Vorrat“. Rulings und aufgeschobene Kleinigkeiten stehen unter „Bewusst offen gelassen“.
-  30. **Auswärts laden im Fahrverhalten ausrollen:** umgesetzt und seit 23.11.2026 auf `main`, **nicht ausgerollt**;
+  30. **Auswärts laden im Fahrverhalten ausrollen:** umgesetzt und seit 23.11.2026 auf `main`, **ausgerollt mit Stufe 2 am 24.11.2026**;
       kommt mit oder nach Stufe 2 (ab 23.11.2026), **nur `ems-app` und UI ändern sich**, mit dem nächsten Sammel-Pull und fester Version, core und app wie immer gemeinsam gezogen;
       **keine Migration, keine neue Einstellung, keine Änderung an `config.yaml`**, der core bleibt unverändert. Nichts wird geschaltet; Home Assistant ändert sich
       nur im Wert von „Vorschlag Ziel-SOC“. Gespeicherte Profile von vor dem Plan laden mit `target_basis = "net"` (alte Zielregel). **Nach dem Ausrollen:**
@@ -2330,7 +2338,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       in InfluxDB: `SELECT last("pct") FROM "soc" WHERE "id" = 'tesla' AND time > now() - 2d GROUP BY time(5m) fill(none)` muss tagsüber Werte haben; dann melden, bevor die Automatik
       das Ziel übernimmt. Betrieb: `docs/betrieb.md`, „Fahrverhalten (Phase 5b)“, „Laden außer Haus“; Spec: 10.4 und 13, „Stand Plan Auswärts laden“;
       Abnahme: `docs/verification/abnahme-phase-5b.md`. Aufgeschobene Kleinigkeiten stehen unter „Bewusst offen gelassen“.
-  31. **Fernzugriff mit Client-Zertifikaten einrichten und ausrollen:** umgesetzt und seit 23.11.2026 auf `main`, **nicht ausgerollt**;
+  31. **Fernzugriff mit Client-Zertifikaten einrichten und ausrollen:** umgesetzt und seit 23.11.2026 auf `main`, **ausgerollt mit Stufe 2 am 24.11.2026**;
       **nur `ems-app`**, keine Migration, der core bleibt unverändert; ab Werk aus (`app.client_cert.required: false`), das Image ändert ohne Eintrag in `config.yaml` nichts.
       Kann mit jedem gemeinsamen Pull nach Stufe 2 mit (core und app wie immer gemeinsam, feste Version). Nichts wird geschaltet. **An der Anlage, in dieser Reihenfolge**
       (Einzelheiten und die HAProxy-Zeilen: `docs/betrieb.md`, Abschnitt 6, „Fernzugriff mit Client-Zertifikaten (HAProxy)“):
