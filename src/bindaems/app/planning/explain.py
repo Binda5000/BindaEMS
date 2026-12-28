@@ -19,7 +19,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
 from bindaems.app.planning.battery_model import SimStep, params_of, reserve_kwh
-from bindaems.app.planning.inputs import PlanInputs
+from bindaems.app.planning.inputs import PlanInputs, end_price_of_value
 from bindaems.app.planning.plausibility import (
     EMPTY_TOL_KWH,
     MENTION_W,
@@ -77,6 +77,16 @@ def _auto_wartet(params: Params) -> str:
     )
 
 
+def _restwert(params: Params) -> str:
+    # Ohne Restwert (auch Pläne von vor dieser Angabe) fehlt der Zusatz.
+    if "restwert" not in params:
+        return ""
+    return (
+        f" (Restwert {_de(_num(params, 'restwert'), 1)} ct je kWh, "
+        f"Preis danach angenommen {_de(_num(params, 'ct_danach'), 1)} ct)"
+    )
+
+
 def _klima_mehr(params: Params) -> str:
     verb = "Vorkühlen" if _txt(params, "mode") == "kuehlen" else "Vorheizen"
     k = _de(abs(_num(params, "k")), 1)
@@ -104,7 +114,7 @@ _SENTENCES: dict[str, Callable[[Params], str]] = {
     ),
     "NETZLADEN_RESTWERT": lambda p: (
         f"Akku lädt {_de(_num(p, 'kw'), 1)} kW aus dem Netz: jetzt {_de(_num(p, 'ct'), 1)} ct, "
-        f"für die Zeit nach {_txt(p, 'um')} Uhr."
+        f"für die Zeit nach {_txt(p, 'um')} Uhr{_restwert(p)}."
     ),
     "HALTEN_FUER_SPITZE": lambda p: (
         f"Akku hält {_de(_num(p, 'soc'), 0)} %, weil {_txt(p, 'von')}–{_txt(p, 'bis')} Uhr "
@@ -115,7 +125,7 @@ _SENTENCES: dict[str, Callable[[Params], str]] = {
         f"{_de(_num(p, 'kw'), 1)} kW bleibt."
     ),
     "HALTEN_RESTWERT": lambda p: (
-        f"Akku hält {_de(_num(p, 'soc'), 0)} % für die Zeit nach {_txt(p, 'um')} Uhr."
+        f"Akku hält {_de(_num(p, 'soc'), 0)} % für die Zeit nach {_txt(p, 'um')} Uhr{_restwert(p)}."
     ),
     "PV_LADEN": lambda p: f"Akku lädt {_de(_num(p, 'kw'), 1)} kW aus PV-Überschuss.",
     "PV_UEBERSCHUSS_ERWARTET": lambda p: (
@@ -210,6 +220,25 @@ def _soc_end_pct(inputs: PlanInputs, steps: Sequence[SimStep], index: int) -> fl
     return steps[index].soc_end_kwh / params_of(inputs).capacity_kwh * 100
 
 
+def _restwert_params(inputs: PlanInputs) -> dict[str, float]:
+    """``restwert`` und ``ct_danach`` (angenommener Bezugspreis nach dem Horizont) für die Sätze
+    zum Restwert; leer ohne Restwert."""
+    price = end_price_of_value(inputs.end_value_ct, inputs.planning)
+    if price is None:
+        return {}
+    return {"restwert": inputs.end_value_ct, "ct_danach": price}
+
+
+def _mostly_kept(inputs: PlanInputs, steps: Sequence[SimStep], index: int) -> bool:
+    """Von der Energie am Ende des Slots ``index`` bleibt bis zum Horizontende mehr im Akku (über
+    der Untergrenze), als später noch entladen wird. Nur mit Restwert."""
+    if inputs.end_value_ct <= 0 or index + 1 >= len(steps):
+        return False
+    now_kwh = steps[index].soc_end_kwh
+    low_kwh = min(item.soc_end_kwh for item in steps[index + 1 :])
+    return low_kwh - params_of(inputs).lo_kwh > now_kwh - low_kwh + SOC_TOL_KWH
+
+
 def _spike_block(
     inputs: PlanInputs, steps: Sequence[SimStep], index: int
 ) -> tuple[int, int] | None:
@@ -297,10 +326,14 @@ def _main_reason(
        übrigen Regeln.
     3. Bei Absicht ``NETZLADEN``: ``NETZLADEN_RESTWERT``, wenn die geladene Energie bis zum
        Horizontende im Akku bleibt (``_kept_to_end``; Plan Netzladen auf Vorrat, Entscheidung 5),
-       „um“ ist das Horizontende. Sonst ``NETZLADEN_GUENSTIG``; „um“ ist die erste spätere
+       „um“ ist das Horizontende; mit Restwert dazu ``restwert`` und ``ct_danach``
+       (``_restwert_params``). Sonst ``NETZLADEN_GUENSTIG``; „um“ ist die erste spätere
        Entladung, für die sich das Laden auszahlt (``_first_paying_discharge``), sonst der
        teuerste spätere Slot.
     4. ``HALTEN_FUER_SPITZE``, ``BUDGET_SPITZE`` oder ``HALTEN_RESTWERT`` bei Absicht ``HALTEN``.
+       Folgt ein teurerer Block, bleibt aber das meiste bis zum Horizontende im Akku
+       (``_mostly_kept``), gilt ``HALTEN_RESTWERT`` statt ``HALTEN_FUER_SPITZE``. Mit Restwert
+       trägt ``HALTEN_RESTWERT`` auch ``restwert`` und ``ct_danach``.
     5. ``PV_LADEN``, wenn der Akku mindestens ``MENTION_W`` aus PV lädt.
     6. ``REGEL_R_BLOCKIERT_NETZLADEN`` bzw. ``NETZLADEN_AUS``, wenn sich Netzladen lohnen würde.
     7. ``PV_UEBERSCHUSS_ERWARTET``, wenn der Akku entlädt und später die PV ihn lädt.
@@ -337,7 +370,12 @@ def _main_reason(
         if _kept_to_end(steps, index):
             return Reason(
                 code="NETZLADEN_RESTWERT",
-                params={"kw": intent.grid_charge_w / 1000, "ct": now_ct, "um": horizon_end},
+                params={
+                    "kw": intent.grid_charge_w / 1000,
+                    "ct": now_ct,
+                    "um": horizon_end,
+                    **_restwert_params(inputs),
+                },
             )
         hit = _first_paying_discharge(inputs, steps, index)
         if hit is not None:
@@ -359,8 +397,14 @@ def _main_reason(
 
     if intent.kind is BatteryIntentKind.HALTEN:
         soc = _soc_end_pct(inputs, steps, index)
+        held = Reason(
+            code="HALTEN_RESTWERT",
+            params={"soc": soc, "um": horizon_end, **_restwert_params(inputs)},
+        )
         block = _spike_block(inputs, steps, index)
         if block is not None:
+            if _mostly_kept(inputs, steps, index):
+                return held
             first, last = block
             return Reason(
                 code="HALTEN_FUER_SPITZE",
@@ -374,7 +418,7 @@ def _main_reason(
         budget = budgets[index]
         if budget is not None and _budget_peak(inputs, steps, index, budget):
             return Reason(code="BUDGET_SPITZE", params={"soc": soc, "kw": budget})
-        return Reason(code="HALTEN_RESTWERT", params={"soc": soc, "um": horizon_end})
+        return held
 
     if item.charge_pv_w >= MENTION_W:
         return Reason(code="PV_LADEN", params={"kw": item.charge_pv_w / 1000})

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from datetime import datetime
 from typing import Any, get_args
 
+import pytest
 from tests.plan_helpers import (
     SCENARIO_START,
     STORM_WINDOW,
@@ -305,7 +307,9 @@ def test_grid_charge_skips_a_tiny_discharge_and_names_the_real_block() -> None:
     assert sentence(first).endswith("um 02:30 Uhr 60,0 ct.")
 
 
-def _restwert_plan(load_6_w: float) -> tuple[PlanInputs, list[BatteryIntent]]:
+def _restwert_plan(
+    load_6_w: float, end_value_ct: float = 0.0
+) -> tuple[PlanInputs, list[BatteryIntent]]:
     """Netzladen in Slot 2 und 3 (10 ct) und in Slot 7, dazwischen Halten; in Slot 6 (40 ct)
     deckt der Akku ``load_6_w``. Start 02:00 Uhr lokal, Horizontende 04:00 Uhr."""
     inputs = scenario(
@@ -315,6 +319,7 @@ def _restwert_plan(load_6_w: float) -> tuple[PlanInputs, list[BatteryIntent]]:
         soc_pct=20.0,
         grid_charge=True,
         battery=small_battery(),
+        end_value_ct=end_value_ct,
     )
     intents = [EV, EV, charge(2000.0), charge(2000.0), HOLD, HOLD, EV, charge(1000.0)]
     return inputs, intents
@@ -331,6 +336,16 @@ def test_grid_charge_kept_to_end_explains_end_value() -> None:
     assert main[3].params == {"kw": 2.0, "ct": 10.0, "um": "04:00"}
     assert sentence(main[3]) == (
         "Akku lädt 2,0 kW aus dem Netz: jetzt 10,0 ct, für die Zeit nach 04:00 Uhr."
+    )
+
+
+def test_grid_charge_kept_to_end_names_value_and_price() -> None:
+    inputs, intents = _restwert_plan(0.0, end_value_ct=33.4)
+    steps = resimulate(inputs, intents)
+    reasons = reasons_for(inputs, intents, steps, [None] * 8, fallback=False)
+    assert sentence(reasons[3][0]) == (
+        "Akku lädt 2,0 kW aus dem Netz: jetzt 10,0 ct, für die Zeit nach 04:00 Uhr "
+        "(Restwert 33,4 ct je kWh, Preis danach angenommen 41,7 ct)."
     )
 
 
@@ -374,6 +389,65 @@ def test_hold_for_remaining_value_otherwise() -> None:
     assert reasons[0][0].code == "HALTEN_RESTWERT"
     # Datum 16. 10. 2026, 00:00 UTC = 02:00 Uhr lokal; Horizontende nach sechs Slots.
     assert reasons[0][0].params == {"soc": 60.0, "um": "03:30"}
+
+
+def test_hold_for_remaining_value_names_value_and_price() -> None:
+    inputs = scenario(
+        prices=[20.0] * 6,
+        pv=[0.0] * 6,
+        load=[500.0] * 6,
+        soc_pct=60.0,
+        end_value_ct=21.4,
+    )
+    steps = resimulate(inputs, [HOLD] * 6)
+    reason = reasons_for(inputs, [HOLD] * 6, steps, [None] * 6, fallback=False)[0][0]
+    assert reason.code == "HALTEN_RESTWERT"
+    assert reason.params == {
+        "soc": 60.0,
+        "um": "03:30",
+        "restwert": 21.4,
+        "ct_danach": pytest.approx((21.4 / 0.9 + 2) / math.sqrt(0.88)),
+    }
+    assert sentence(reason) == (
+        "Akku hält 60 % für die Zeit nach 03:30 Uhr "
+        "(Restwert 21,4 ct je kWh, Preis danach angenommen 27,5 ct)."
+    )
+
+
+def test_restwert_sentences_without_value_stay_as_before() -> None:
+    # Pläne von vor dem Update tragen weder ``restwert`` noch ``ct_danach``.
+    hold = Reason(code="HALTEN_RESTWERT", params={"soc": 40.0, "um": "10:00"})
+    assert sentence(hold) == "Akku hält 40 % für die Zeit nach 10:00 Uhr."
+    grid = Reason(code="NETZLADEN_RESTWERT", params={"kw": 6.6, "ct": 25.5, "um": "00:00"})
+    assert sentence(grid) == (
+        "Akku lädt 6,6 kW aus dem Netz: jetzt 25,5 ct, für die Zeit nach 00:00 Uhr."
+    )
+
+
+@pytest.mark.parametrize(
+    ("end_value_ct", "code"), [(30.0, "HALTEN_RESTWERT"), (0.0, "HALTEN_FUER_SPITZE")]
+)
+def test_hold_mostly_kept_to_end_is_remaining_value(end_value_ct: float, code: str) -> None:
+    # Eine kleine spätere Entladung zu 38 ct: Mit Restwert bleibt das meiste bis zum Horizontende.
+    inputs = scenario(
+        prices=[20.0] * 4 + [38.0] + [20.0] * 3,
+        pv=[0.0] * 8,
+        load=[1000.0] * 8,
+        end_value_ct=end_value_ct,
+    )
+    assert codes(inputs, [HOLD] * 4 + [EV] + [HOLD] * 3)[0] == [code]
+
+
+def test_hold_for_spike_that_empties_the_battery_stays_spike() -> None:
+    inputs = scenario(
+        prices=[20.0] * 2 + [38.0] * 4,
+        pv=[0.0] * 6,
+        load=[0.0] * 2 + [4000.0] * 4,
+        soc_pct=40.0,
+        battery=small_battery(),
+        end_value_ct=30.0,
+    )
+    assert codes(inputs, [HOLD] * 2 + [EV] * 4)[0] == ["HALTEN_FUER_SPITZE"]
 
 
 def test_pv_charge_comes_first_for_eigenverbrauch() -> None:
