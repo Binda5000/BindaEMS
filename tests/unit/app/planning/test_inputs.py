@@ -32,6 +32,7 @@ from bindaems.app.planning.inputs import (
     PlanInputs,
     PlanningUnavailable,
     SlotInput,
+    end_price_of_value,
     end_value_ct,
     horizon_prices,
     peak_months,
@@ -166,6 +167,53 @@ def test_end_value_uses_prices_after_the_actual_horizon():
     inputs = assemble(prices=prices, pv=flat(NOW, 12, 0.0))  # Prognose endet nach 12 Slots
     # nach Slot 12 liegen 8 Preise zu 10 ct und 88 zu 40 ct im 24-h-Fenster: Median 40 ct
     assert inputs.end_value_ct == pytest.approx((math.sqrt(0.88) * 40 - 2) * 0.9)
+
+
+def test_end_value_capped_by_known_horizon_prices():
+    prices = known(NOW, slots=40, ct=30.0) + estimated(NOW + 40 * SLOT, slots=96, ct=44.0)
+    inputs = assemble(prices=prices)
+    assert inputs.end_value_ct == pytest.approx((math.sqrt(0.88) * 30 - 2) * 0.9)
+
+
+def test_end_value_keeps_a_lower_estimate():
+    prices = known(NOW, slots=40, ct=30.0) + estimated(NOW + 40 * SLOT, slots=96, ct=25.0)
+    inputs = assemble(prices=prices)
+    assert inputs.end_value_ct == pytest.approx((math.sqrt(0.88) * 25 - 2) * 0.9)
+
+
+def test_end_value_not_capped_when_prices_after_are_known():
+    prices = known(NOW, slots=20, ct=30.0) + known(NOW + 20 * SLOT, slots=96, ct=50.0)
+    inputs = assemble(prices=prices, pv=flat(NOW, 20, 0.0))  # Prognose endet nach 20 Slots
+    assert len(inputs.slots) == 20
+    assert inputs.end_value_ct == pytest.approx((math.sqrt(0.88) * 50 - 2) * 0.9)
+
+
+def test_end_value_not_capped_with_few_known_slots():
+    prices = known(NOW, slots=10, ct=30.0) + estimated(NOW + 10 * SLOT, slots=120, ct=44.0)
+    inputs = assemble(prices=prices)
+    assert len(inputs.slots) == 16
+    assert inputs.end_value_ct == pytest.approx((math.sqrt(0.88) * 44 - 2) * 0.9)
+
+
+def test_end_value_reference_uses_last_24h_of_horizon():
+    prices = (
+        known(NOW, slots=48, ct=20.0)
+        + known(NOW + 48 * SLOT, slots=48, ct=40.0)
+        + known(NOW + 96 * SLOT, slots=48, ct=42.0)
+        + estimated(NOW + 144 * SLOT, slots=96, ct=44.0)
+    )
+    inputs = assemble(prices=prices)
+    assert len(inputs.slots) == 144
+    # die letzten 96 Slots: Median 41 ct (über alle 144 wären es 40 ct)
+    assert inputs.end_value_ct == pytest.approx((math.sqrt(0.88) * 41 - 2) * 0.9)
+
+
+def test_end_price_of_value_inverts_end_value():
+    after = [price(ct) for ct in (30.0, 36.0, 40.0)]
+    value = end_value_ct(after, PlanningSettings())
+    assert end_price_of_value(value, PlanningSettings()) == pytest.approx(36.0)
+    assert end_price_of_value(0.0, PlanningSettings()) is None
+    assert end_price_of_value(10.0, PlanningSettings(end_value_factor=0.0)) is None
 
 
 def test_peak_months_current_and_next():

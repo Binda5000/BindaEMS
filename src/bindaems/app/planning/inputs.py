@@ -16,6 +16,12 @@ Energie auf der Akkuseite, die das Haus in den 24 h nach dem Horizont aus dem Ak
 (Last über PV, P50-Prognosen). Fehlt für einen Slot eine Prognose, gilt der Slot 24 h davor; fehlt
 auch der, zählt er nicht, und die Summe wird auf 96 Slots hochgerechnet. Gespeicherte
 Eingangsdaten ohne das Feld laden mit ``None`` (keine Grenze).
+
+Restwert ohne zu hohe Schätzpreise (Plan Restwert ohne zu hohe Schätzpreise, Entscheidungen 1 bis
+5): Steht nach dem Horizont mindestens ein Schätzpreis, ist die Preisbasis des Restwerts höchstens
+der Median der bekannten Bezugspreise in den letzten 24 h des Horizonts, sofern es mindestens
+``MIN_KNOWN_SLOTS`` sind (``end_price_ct``). ``PlanInputs`` bekommt dafür kein Feld; den Preis
+ergibt ``end_price_of_value`` aus dem Restwert zurück.
 """
 
 from __future__ import annotations
@@ -202,12 +208,43 @@ def horizon_prices(
     return horizon, _within(prices, current, END_WINDOW)
 
 
-def end_value_ct(after: Sequence[PriceInput], planning: PlanningSettings) -> float:
-    """Restwert in ct je kWh im Akku am Horizontende (Präzisierung 4); ohne Preise 0."""
+def end_price_ct(after: Sequence[PriceInput], known_ct: Sequence[float]) -> float | None:
+    """Preisbasis des Restwerts in ct/kWh: Median der Preise nach dem Horizont, ohne sie ``None``.
+
+    ``known_ct`` sind die Bezugspreise der bekannten Horizont-Slots der letzten 24 h. Steht in
+    ``after`` ein Schätzpreis und sind es mindestens ``MIN_KNOWN_SLOTS``, deckelt ihr Median die
+    Basis (nur nach unten).
+    """
     if not after:
+        return None
+    price = median(p.import_ct for p in after)
+    if len(known_ct) >= MIN_KNOWN_SLOTS and any(p.origin == "estimated" for p in after):
+        price = min(price, median(known_ct))
+    return price
+
+
+def end_value_ct(
+    after: Sequence[PriceInput], planning: PlanningSettings, known_ct: Sequence[float] = ()
+) -> float:
+    """Restwert in ct je kWh im Akku am Horizontende (Präzisierung 4); ohne Preise 0.
+
+    Mit ``known_ct`` liegt die Preisbasis höchstens auf dem bekannten Niveau (``end_price_ct``).
+    """
+    price = end_price_ct(after, known_ct)
+    if price is None:
         return 0.0
-    value = eta(planning.roundtrip_pct) * median(p.import_ct for p in after) - planning.wear_ct
+    value = eta(planning.roundtrip_pct) * price - planning.wear_ct
     return max(0.0, value * planning.end_value_factor)
+
+
+def end_price_of_value(value_ct: float, planning: PlanningSettings) -> float | None:
+    """Der angenommene Bezugspreis zu einem Restwert (Umkehrung von ``end_value_ct``).
+
+    ``None`` ohne Restwert oder mit Faktor 0.
+    """
+    if value_ct <= 0 or planning.end_value_factor == 0:
+        return None
+    return (value_ct / planning.end_value_factor + planning.wear_ct) / eta(planning.roundtrip_pct)
 
 
 def end_need_kwh(
@@ -388,6 +425,11 @@ def assemble_inputs(
     ]
 
     horizon_end = slots[-1].start + SLOT
+    known_ct = [
+        s.import_ct
+        for s in slots
+        if s.origin != "estimated" and s.start >= horizon_end - END_WINDOW
+    ]
     return PlanInputs(
         created_at=ensure_utc(now),
         trigger=trigger,
@@ -398,7 +440,7 @@ def assemble_inputs(
         peak_months=peak_months(
             [s.start for s in slots], tariff, month_peak_kw, planning.peak_soft_ct_per_kw
         ),
-        end_value_ct=end_value_ct(_within(prices, horizon_end, END_WINDOW), planning),
+        end_value_ct=end_value_ct(_within(prices, horizon_end, END_WINDOW), planning, known_ct),
         end_need_kwh=end_need_kwh(
             _utc_keys(pv_w), _utc_keys(load_w), horizon_end, eta(planning.roundtrip_pct)
         ),
