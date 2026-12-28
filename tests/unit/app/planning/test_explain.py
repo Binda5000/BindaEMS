@@ -450,6 +450,23 @@ def test_hold_for_spike_that_empties_the_battery_stays_spike() -> None:
     assert codes(inputs, [HOLD] * 2 + [EV] * 4)[0] == ["HALTEN_FUER_SPITZE"]
 
 
+def test_hold_for_spike_with_some_energy_left_stays_spike() -> None:
+    # Über der Untergrenze bleibt etwas im Akku, aber weniger, als später noch entladen wird.
+    inputs = scenario(
+        prices=[20.0] * 2 + [38.0] * 4,
+        pv=[0.0] * 6,
+        load=[0.0] * 2 + [4000.0] * 4,
+        soc_pct=80.0,
+        battery=small_battery(),
+        end_value_ct=30.0,
+    )
+    intents = [HOLD] * 2 + [EV] * 4
+    steps = resimulate(inputs, intents)
+    held, low = steps[0].soc_end_kwh, steps[-1].soc_end_kwh
+    assert 0 < low - 2.0 < held - low  # Untergrenze 2 kWh
+    assert codes(inputs, intents)[0] == ["HALTEN_FUER_SPITZE"]
+
+
 def test_pv_charge_comes_first_for_eigenverbrauch() -> None:
     inputs = scenario(prices=[20.0] * 4, pv=[3000.0] * 4, load=[500.0] * 4, soc_pct=30.0)
     steps = resimulate(inputs, [EV] * 4)

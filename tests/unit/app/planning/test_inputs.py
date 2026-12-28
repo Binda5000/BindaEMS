@@ -208,6 +208,25 @@ def test_end_value_reference_uses_last_24h_of_horizon():
     assert inputs.end_value_ct == pytest.approx((math.sqrt(0.88) * 41 - 2) * 0.9)
 
 
+def test_end_value_capped_with_mixed_window_after_horizon():
+    # Danach stehen bekannte und geschätzte Preise: Ein Schätzpreis genügt für den Deckel.
+    prices = (
+        known(NOW, slots=40, ct=30.0)
+        + known(NOW + 40 * SLOT, slots=20, ct=44.0)
+        + estimated(NOW + 60 * SLOT, slots=96, ct=44.0)
+    )
+    inputs = assemble(prices=prices, pv=flat(NOW, 40, 0.0))  # Prognose endet nach 40 Slots
+    assert len(inputs.slots) == 40
+    assert inputs.end_value_ct == pytest.approx((math.sqrt(0.88) * 30 - 2) * 0.9)
+
+
+def test_end_value_capped_with_exactly_16_known_slots():
+    prices = known(NOW, slots=16, ct=30.0) + estimated(NOW + 16 * SLOT, slots=96, ct=44.0)
+    inputs = assemble(prices=prices)
+    assert len(inputs.slots) == 16
+    assert inputs.end_value_ct == pytest.approx((math.sqrt(0.88) * 30 - 2) * 0.9)
+
+
 def test_end_price_of_value_inverts_end_value():
     after = [price(ct) for ct in (30.0, 36.0, 40.0)]
     value = end_value_ct(after, PlanningSettings())
