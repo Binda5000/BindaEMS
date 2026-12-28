@@ -21,7 +21,7 @@ Restwert ohne zu hohe Schätzpreise (Plan Restwert ohne zu hohe Schätzpreise, E
 5): Steht nach dem Horizont mindestens ein Schätzpreis, ist die Preisbasis des Restwerts höchstens
 der Median der bekannten Bezugspreise in den letzten 24 h des Horizonts, sofern es mindestens
 ``MIN_KNOWN_SLOTS`` sind (``end_price_ct``). ``PlanInputs`` bekommt dafür kein Feld; den Preis
-ergibt ``end_price_of_value`` aus dem Restwert zurück.
+rechnet ``end_price_of_value`` aus dem Restwert zurück.
 """
 
 from __future__ import annotations

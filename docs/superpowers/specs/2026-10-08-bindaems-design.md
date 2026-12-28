@@ -1567,7 +1567,7 @@ Weitere Variablen:
 ```
 
 - `w`: Verschleiß, Default 2,0 ct pro entladener kWh.
-- `v_end`: Restwert je kWh am Horizontende = η_dis × Median der Schätzpreise der nächsten 24 h nach dem Horizont, gedeckelt durch den Median der bekannten Preise der letzten 24 h des Horizonts − Verschleiß, mal einem Vorsichtsfaktor (Default 0,9).
+- `v_end`: Restwert je kWh am Horizontende = `η_dis · min(Median nach dem Horizont, Referenz) − Verschleiß, mal Vorsichtsfaktor` (Default 0,9), Referenz = Median der bekannten Preise der letzten 24 h des Horizonts (Bedingungen: Stand Plan Restwert ohne zu hohe Schätzpreise).
 
 **Ausgabe je Slot:**
 - Akku-Absicht (`EIGENVERBRAUCH`, `HALTEN` oder `NETZLADEN(P)`)
@@ -1801,7 +1801,7 @@ Greift, wenn der Solver scheitert, das Zeitlimit überschritten ist oder das Erg
 
 **Stand Plan Schnee auf den Modulen** (4.11.2026, `docs/superpowers/plans/2026-11-04-schnee-auf-den-modulen.md`, Entscheidung 8; Betrieb: `docs/betrieb.md`, „Planung“, „Erklärungen“): Der Grundcode `PV_SCHNEE` „PV gekürzt auf {pct} % der Prognose: vermutlich Schnee auf den Modulen.“ steht hinter allen übrigen Codes des Slots (auch `KLIMA_MEHR`/`KLIMA_WENIGER`), unmittelbar vor `GESCHAETZT`, in jedem Slot mit `SlotInput.pv_snow_pct` (Anteil der ungekürzten Prognose in %, `None` = nicht gekürzt). Den Anteil bekommt nur ein gekürzter Slot, dessen ungekürzte P50 die Messschwelle erreicht (`snow.snow_pct`, für Planungsdienst und Szenario-Lauf gleich); nachts und in der Dämmerung sagt die Kürzung nichts. Ältere Eingangsdaten und Pläne laden mit `None`.
 
-**Stand Plan Netzladen auf Vorrat** (14.11.2026, `docs/superpowers/plans/2026-11-14-netzladen-auf-vorrat.md`, Entscheidung 5; Betrieb: `docs/betrieb.md`, „Planung“, „Erklärungen“): Der Grundcode `NETZLADEN_RESTWERT` „Akku lädt {kw} kW aus dem Netz: jetzt {ct} ct, für die Zeit nach {um} Uhr.“ ersetzt `NETZLADEN_GUENSTIG` in einem `NETZLADEN`-Slot, dessen geladene Energie bis zum Horizontende im Akku bleibt (der SOC fällt danach nie mehr als `SOC_TOL_KWH` unter das Slotende); `um` ist das Horizontende (lokal), `kw` und `ct` wie bei `NETZLADEN_GUENSTIG`. Die Grenze dahinter steht in 5.5, „Stand Plan Netzladen auf Vorrat“.
+**Stand Plan Netzladen auf Vorrat** (14.11.2026, `docs/superpowers/plans/2026-11-14-netzladen-auf-vorrat.md`, Entscheidung 5; Betrieb: `docs/betrieb.md`, „Planung“, „Erklärungen“): Der Grundcode `NETZLADEN_RESTWERT` „Akku lädt {kw} kW aus dem Netz: jetzt {ct} ct, für die Zeit nach {um} Uhr.“ ersetzt `NETZLADEN_GUENSTIG` in einem `NETZLADEN`-Slot, dessen geladene Energie bis zum Horizontende im Akku bleibt (der SOC fällt danach nie mehr als `SOC_TOL_KWH` unter das Slotende); `um` ist das Horizontende (lokal), `kw` und `ct` wie bei `NETZLADEN_GUENSTIG`. Die Grenze dahinter steht in 5.5, „Stand Plan Netzladen auf Vorrat“. Seit „Restwert ohne zu hohe Schätzpreise“ tragen `HALTEN_RESTWERT` und `NETZLADEN_RESTWERT` zusätzlich „(Restwert … ct je kWh, Preis danach angenommen … ct)“, und `HALTEN_RESTWERT` ersetzt `HALTEN_FUER_SPITZE`, wenn das meiste der Energie im Akku bleibt.
 
 ---
 

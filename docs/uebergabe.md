@@ -2312,7 +2312,7 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       laden mit `None` (keine Grenze). **Stand an der Anlage:** Binda hat am 14.11.2026, 19:31 den Restwertfaktor auf **0,6** gestellt (Standard 0,9); der Plan
       danach lud rund 10 kWh zu 25,5 ct für 15 bis 23 Uhr (38,5 ct), Ende bei 20 %, 6,01 € gegen 6,78 € (Anlass war der Plan von 19:18 mit rund 70 kWh von 22 auf 99 %,
       27,93 € gegen 6,92 € für den Victron allein). **Nach dem Ausrollen:** (1) einen Abend mit hohen geschätzten Preisen nach dem Horizont abwarten (Samstag ist der
-      typische Fall); im Zeitplan sollte das Netzladen bei Faktor 0,6 gleich bleiben wie jetzt. (2) Dann den Restwertfaktor probeweise auf 0,9 zurück und „Neu planen“:
+      typische Fall); im Zeitplan sollte das Netzladen bei Faktor 0,6 gleich bleiben wie jetzt. (2) **Überholt, siehe Punkt 33** (der Faktor stand am 21.12.2026 schon auf 0,9; jetzt gilt Entscheidung 8 dort). Alter Text: Dann den Restwertfaktor probeweise auf 0,9 zurück und „Neu planen“:
       Der Plan darf jetzt höchstens bis etwa Reserve plus Bedarf des nächsten Tages laden, nicht mehr bis 100 %, und die Slots heißen „… für die Zeit nach 00:00 Uhr.“
       (`NETZLADEN_RESTWERT`). Ist das noch zu viel, bei 0,6 bis 0,75 bleiben: das ist eine Frage der Vorsicht bei Schätzpreisen, nicht mehr ein Fehler.
       Mit einer Unwetter-Untergrenze im Horizont gilt nur die SOC-Grenze, mindestens bis zur höchsten Untergrenze (Ruling nach dem Gesamtreview, unten).
@@ -2355,8 +2355,8 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
   33. **Restwert ohne zu hohe Schätzpreise ausrollen:** umgesetzt auf dem Branch `claude/project-thread-bw237u`, **noch nicht auf `main`, nicht ausgerollt**;
       **nur `ems-app`-Code**, keine Migration, keine neue Einstellung, keine Änderung an `config.yaml`, der core bleibt unverändert. Kommt mit dem nächsten
       gemeinsamen Pull von core und app (nie `ems-app` allein ziehen, Version fest setzen). Nichts wird geschaltet. **Bis dahin** den Restwertfaktor auf 0,6 stellen
-      (an der Anlage stand er am 21.12.2026 auf 0,9). **Nach dem Ausrollen:** eine Woche Zeitplan und Verlauf ansehen. Tagsüber deckt der Akku das Haus, solange der Preis
-      über ≈ 33 ct (Faktor 0,9) bzw. ≈ 23 ct (0,6) liegt; bei 35 bis 38 ct steht nicht mehr „Halten … für die Zeit nach 00:00 Uhr“. Netzladen „für die Zeit nach 00:00 Uhr“
+      (an der Anlage stand er am 21.12.2026 auf 0,9). **Nach dem Ausrollen:** eine Woche Zeitplan und Verlauf ansehen. Tagsüber deckt der Akku das Haus, bei einem Preisniveau wie am 21.12.2026 solange der Preis
+      über ≈ 33 ct (Faktor 0,9) bzw. ≈ 23 ct (0,6) liegt (der Restwert folgt den bekannten Preisen); bei 35 bis 38 ct steht dann nicht mehr „Halten … für die Zeit nach 00:00 Uhr“. Netzladen „für die Zeit nach 00:00 Uhr“
       nur noch, wenn die bekannten Preise das tragen. Der Text nennt den Restwert und den angenommenen Preis. **Danach Entscheidung 8:** Der Faktor bleibt 0,6 oder geht
       zurück auf 0,9. Betrieb: `docs/betrieb.md`, Abschnitt 4, „Update mit Restwert ohne zu hohe Schätzpreise“, und „Planung“; Spec: „Stand Plan Restwert ohne zu hohe
       Schätzpreise“.

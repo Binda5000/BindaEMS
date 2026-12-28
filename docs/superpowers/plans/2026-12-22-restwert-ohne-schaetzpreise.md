@@ -110,5 +110,5 @@
 
 ## Nach dem Ausrollen
 
-- Eine Woche Zeitplan und Verlauf ansehen: Tagsüber deckt der Akku das Haus, solange der Preis über ≈ 33 ct (Faktor 0,9) bzw. ≈ 27 ct (0,6) liegt; Netzladen „für die Zeit nach 00:00 Uhr“ nur noch, wenn die bekannten Preise das tragen. Der Text nennt den Restwert und den angenommenen Preis.
+- Eine Woche Zeitplan und Verlauf ansehen: Tagsüber deckt der Akku das Haus, bei einem Preisniveau wie am 21.12.2026 solange der Preis über ≈ 33 ct (Faktor 0,9) bzw. ≈ 23 ct (0,6) liegt (der Restwert folgt den bekannten Preisen); Netzladen „für die Zeit nach 00:00 Uhr“ nur noch, wenn die bekannten Preise das tragen. Der Text nennt den Restwert und den angenommenen Preis.
 - Danach Entscheidung 8 (Faktor bleibt 0,6 oder zurück auf 0,9).

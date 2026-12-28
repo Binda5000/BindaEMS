@@ -6571,8 +6571,8 @@ Jeder Lauf friert zuerst die Eingangsdaten ein, löst dann das Modell und prüft
    und dem Median der bekannten Preise der letzten 24 h des Horizonts, sofern dort mindestens
    16 Viertelstunden (4 h) mit bekanntem Preis liegen. Der Deckel wirkt nur nach unten. Beispiel
    21.12.2026, 10:31: Die Schätzung für die Zeit nach 00:00 Uhr lag bei ≈ 44 ct, die bekannten Preise
-   von 10:30 bis 24:00 Uhr im Median bei 36,6 ct; der Restwert ist damit 29,1 ct je kWh bei Faktor 0,9
-   (19,4 ct bei 0,6) statt ≈ 33 bis 35 ct, und der Akku deckt bei 37,8 ct das Haus, statt zu halten und
+   von 10:30 bis 24:00 Uhr im Median bei 36,6 ct; der Restwert ist damit 29,1 ct je kWh statt ≈ 33 bis 35 ct
+   (Faktor 0,9; bei 0,6: 19,4 ct), und der Akku deckt bei 37,8 ct das Haus, statt zu halten und
    um 23:00 Uhr aus dem Netz zu laden.
    Der Restwert gilt nur für den Teil, den das Haus nach dem Horizont braucht (seit dem Plan
    „Netzladen auf Vorrat“): Der **Bedarf** ist die Energie, die das Haus in den 24 h nach dem Horizont
