@@ -279,6 +279,15 @@ Minutenmittel in `long` und lassen sich in Grafana mit der Retention Policy `lon
     wieder auf den neuen Stand, liest er alle Zeilen wieder; Eingangsdaten der älteren app laden mit
     `end_need_kwh: null` (keine Grenze).
 
+- **Update mit Restwert ohne zu hohe Schätzpreise:** Der Plan ändert nur Code der app (Planung und
+  Sätze des Zeitplans); es gibt keine Migration, keine neue Einstellung und keine Änderung an
+  `config.yaml`. Ausgerollt wird wie immer `ems-core` **und** `ems-app` zusammen, mit dem nächsten
+  gemeinsamen Pull (`docker compose pull && docker compose up -d`), nie `ems-app` allein. Zurück geht es
+  wie immer über `BINDAEMS_VERSION`, ohne etwas zu exportieren oder zu löschen: Eine ältere app
+  ignoriert die neuen Parameter `restwert` und `ct_danach` in den gespeicherten Plänen und rechnet
+  ohne Deckel. Der **Restwertfaktor** bleibt bis zum Update und in der ersten Woche danach auf 0,6
+  (Einstellungen → „Planung“); dann entscheidest du, ob er auf 0,9 zurückgeht (mit Deckel wären es am
+  21.12.2026 29,1 ct gewesen, der Akku hätte trotzdem entladen).
 - **Update mit Schnee auf den Modulen:** Der Plan „Schnee auf den Modulen“ ändert nur Code der app
   und das UI (der core bekommt keinen geänderten Code), es gibt keine Migration, keine Zeile in der
   ACL des Mosquitto-Benutzers `bindaems` und keine Änderung an `config.yaml`. Ausgerollt wird trotzdem
@@ -6557,6 +6566,14 @@ Jeder Lauf friert zuerst die Eingangsdaten ein, löst dann das Modell und prüft
    **Restwert** der Energie im Akku am Horizontende ist der Median der Bezugspreise der folgenden
    24 h mal dem Wirkungsgrad der Entladung, abzüglich Verschleiß und mal dem Vorsichtsfaktor; ohne
    Preise dort 0.
+   Steht in diesen 24 h ein Schätzpreis, liegt die Preisbasis höchstens auf dem bekannten Niveau
+   (seit dem Plan „Restwert ohne zu hohe Schätzpreise“): Es gilt der kleinere Wert aus diesem Median
+   und dem Median der bekannten Preise der letzten 24 h des Horizonts, sofern dort mindestens
+   16 Viertelstunden (4 h) mit bekanntem Preis liegen. Der Deckel wirkt nur nach unten. Beispiel
+   21.12.2026, 10:31: Die Schätzung für die Zeit nach 00:00 Uhr lag bei ≈ 44 ct, die bekannten Preise
+   von 10:30 bis 24:00 Uhr im Median bei 36,6 ct; der Restwert ist damit 29,1 ct je kWh bei Faktor 0,9
+   (19,4 ct bei 0,6) statt ≈ 33 bis 35 ct, und der Akku deckt bei 37,8 ct das Haus, statt zu halten und
+   um 23:00 Uhr aus dem Netz zu laden.
    Der Restwert gilt nur für den Teil, den das Haus nach dem Horizont braucht (seit dem Plan
    „Netzladen auf Vorrat“): Der **Bedarf** ist die Energie, die das Haus in den 24 h nach dem Horizont
    aus dem Akku braucht (Last minus PV der Prognosen, ohne Autos, auf der Akkuseite). Netzenergie im

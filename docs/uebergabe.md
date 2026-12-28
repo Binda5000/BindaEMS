@@ -22,10 +22,11 @@ Quelle ist der Brenner „Anf.Brenner“ (CAN-Knoten 1, Ausgang 5) über Digital
 keine Migration, keine Änderung an `config.yaml`; der core bleibt unverändert.
 **Plan Netzladen auf Vorrat verhindern** (`docs/superpowers/plans/2026-11-14-netzladen-auf-vorrat.md`) ist umgesetzt und seit
 16.11.2026 auf `main`, **nicht ausgerollt** (Punkt 29 unter „Offen an der Anlage“). Nur app, keine Migration,
-keine Änderung an `config.yaml`; der core bleibt unverändert. Der Restwertfaktor steht an der Anlage seit 14.11.2026, 19:31 auf 0,6.
+keine Änderung an `config.yaml`; der core bleibt unverändert. Der Restwertfaktor stand an der Anlage am 21.12.2026, 11:31 auf 0,9 (Binda); bis zum Update mit Punkt 33 ist 0,6 empfohlen, danach entscheidet Binda (Entscheidung 8 des Plans Restwert ohne zu hohe Schätzpreise).
 **Plan Auswärts laden im Fahrverhalten** (`docs/superpowers/plans/2026-11-21-auswaerts-laden.md`) ist umgesetzt und seit 23.11.2026 auf `main`, **nicht ausgerollt** (Punkt 30 unter „Offen an der Anlage“). Nur app und UI, keine Migration; der core bleibt unverändert.
 **Plan Fernzugriff mit Client-Zertifikaten** (`docs/superpowers/plans/2026-11-23-fernzugriff-client-zertifikate.md`) ist umgesetzt und seit 23.11.2026 auf `main`, nicht ausgerollt (Punkt 31 unter „Offen an der Anlage“). Nur app, keine Migration; der core bleibt unverändert, ab Werk aus (`app.client_cert.required: false`).
 **Plan Vorfall-Paket** (`docs/superpowers/plans/2026-12-06-vorfall-paket.md`) ist umgesetzt und seit 06.12.2026 auf `main`, **nicht ausgerollt** (Punkt 32 unter „Offen an der Anlage“). Nur app, UI und `deploy/vorfall.sh`, keine Migration; der core bleibt unverändert.
+**Plan Restwert ohne zu hohe Schätzpreise** (`docs/superpowers/plans/2026-12-22-restwert-ohne-schaetzpreise.md`) ist auf dem Branch `claude/project-thread-bw237u` umgesetzt, **noch nicht auf `main`, nicht ausgerollt** (Punkt 33 unter „Offen an der Anlage“). Nur app, keine Migration, keine neue Einstellung; der core bleibt unverändert.
 Offen an der Anlage, in dieser Reihenfolge:
 
 1. Die ersten Tage mit Victron live beobachten (Zeitplan „Der core führt den Plan aus.“, Netzladen nur
@@ -2351,6 +2352,14 @@ Demo-Zugänge: `admin`, `bedienen` (Bedienen), `gast` (Lesen) und `sicher` (Admi
       (3) Einmal `./vorfall.sh "VON" "BIS"` in `/opt/bindaems` mit einem Zeitraum von 30 Minuten, die ZIP-Datei liegt im aktuellen Ordner, auch sie hochladen. Im Thread prüfen:
       Messwerte, Entscheidungen, Plan, Einstellungen und Logs sind da; lokal suchen, dass kein Wert der `.env` vorkommt
       (`unzip -p paket.zip | grep -F -f <(cut -d= -f2- .env | grep -E '.{6,}')` bleibt leer). Betrieb: `docs/betrieb.md`, Abschnitt 12, „Vorfall-Paket“.
+  33. **Restwert ohne zu hohe Schätzpreise ausrollen:** umgesetzt auf dem Branch `claude/project-thread-bw237u`, **noch nicht auf `main`, nicht ausgerollt**;
+      **nur `ems-app`-Code**, keine Migration, keine neue Einstellung, keine Änderung an `config.yaml`, der core bleibt unverändert. Kommt mit dem nächsten
+      gemeinsamen Pull von core und app (nie `ems-app` allein ziehen, Version fest setzen). Nichts wird geschaltet. **Bis dahin** den Restwertfaktor auf 0,6 stellen
+      (an der Anlage stand er am 21.12.2026 auf 0,9). **Nach dem Ausrollen:** eine Woche Zeitplan und Verlauf ansehen. Tagsüber deckt der Akku das Haus, solange der Preis
+      über ≈ 33 ct (Faktor 0,9) bzw. ≈ 23 ct (0,6) liegt; bei 35 bis 38 ct steht nicht mehr „Halten … für die Zeit nach 00:00 Uhr“. Netzladen „für die Zeit nach 00:00 Uhr“
+      nur noch, wenn die bekannten Preise das tragen. Der Text nennt den Restwert und den angenommenen Preis. **Danach Entscheidung 8:** Der Faktor bleibt 0,6 oder geht
+      zurück auf 0,9. Betrieb: `docs/betrieb.md`, Abschnitt 4, „Update mit Restwert ohne zu hohe Schätzpreise“, und „Planung“; Spec: „Stand Plan Restwert ohne zu hohe
+      Schätzpreise“.
   - Teil 2 schreibt auf die Geräte: nicht während der 7 Tage der Abnahme Phase 1 und ihres
     24-h-Mitschnitts (`docs/verification/abnahme-phase-1.md`, 4.2 und 4.3). Seit dem
     19.10.2026 sind 4.2 und 4.3 überholt (`docs/verification/2026-10-19-abnahme-phase-1.md`).

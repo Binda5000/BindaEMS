@@ -405,6 +405,14 @@ flowchart LR
 - **Plausibilität (Entscheidung 6, mit dem Ruling vom 15.11.2026):** Laden für den Restwert zählt (`η_ch · v_end − π_t ≥ m`, 9.4) nur noch, wenn die Nachrechnung beide Schranken hält: Netzenergie am Ende (Kette G über `charge_grid_w` ohne Slots mit `reserve_recharge`, Entladung zuerst) ≤ `end_need_kwh` und End-SOC ≤ `max(Reserve + end_need_kwh, SOC₀) + η_ch · Σ (charge_pv_w + Nachladen und Aufladen) · Δ`, je mit `SOC_TOL_KWH` **und der Rundung der Absicht** (`η_ch ·` größte Rundung von `_grid_charge` `· Δ`, aus der Rundungskonstante abgeleitet): Die Nachrechnung der gerundeten Absichten darf um die Rundung über dem Optimierer liegen, sonst strich `_drop_unprofitable` in rund 1 von 35 Zufallshorizonten den letzten Netzlade-Slot ganz. Mit Unwetter-Untergrenze im Horizont nur die SOC-Grenze mit `F_max` in der Basis, wie im Optimierer. Ohne `end_need_kwh` wie bisher. `_drop_unprofitable` streicht das Netzladen des letzten betroffenen Slots, `_keep_storm` hält wieder Teilentladungen im Unwetterfenster; beide laufen in einer Schleife, bis sich nichts mehr ändert, denn sonst fiele ein Plan, in dem das Halten den End-SOC über P hebt, durch den Befund „rechnet sich nicht“ in den Ersatzplan.
 - **Nur app:** keine Migration, keine neue Einstellung; gespeicherte Eingangsdaten ohne das Feld laden mit `None`. Nicht Teil des Plans: Vorheizen und Vorkühlen (`thermal_shift`) bewertet Akkuenergie am Ende weiter mit `v_end`, und die Spread-Regel der Plausibilität prüft weiter nur, ob es eine spätere teure Entladung gibt, nicht die Menge.
 
+**Stand Plan Restwert ohne zu hohe Schätzpreise (22.12.2026)** (`docs/superpowers/plans/2026-12-22-restwert-ohne-schaetzpreise.md`, Entscheidungen 1 bis 7; Betrieb: `docs/betrieb.md`, „Planung“, „Erklärungen“): Anlass war die Anlage am 21.12.2026: Der Akku stand tagelang bei rund 50 % und lud nachts nach, weil die Schätzpreise nach dem Horizont (Werktage ≈ 44 ct brutto) weit über den echten lagen und der Restwert (Faktor 0,9: ≈ 33 bis 35 ct je kWh) damit über dem, was Entladen bringt. Gegenüber dem Text oben gilt:
+- **Deckel:** Die Preisbasis des Restwerts ist `min(Median nach dem Horizont, Referenz)`; `Referenz` ist der Median der Bezugspreise der bekannten Horizont-Slots (Herkunft `primary` oder `fallback`) mit Beginn in `[Horizontende − 24 h, Horizontende)`.
+- **Wann:** nur, wenn in `[Horizontende, +24 h)` mindestens ein Schätzpreis steht und die Referenz aus mindestens 16 Slots (4 h, `MIN_KNOWN_SLOTS`) kommt; Schätzpreise im Horizont zählen nie zur Referenz. Sonst gilt der Median wie bisher.
+- **Nur nach unten:** Liegt die Schätzung unter der Referenz, gilt die Schätzung.
+- **Keine neue Einstellung, kein neues Feld:** `PlanInputs.end_value_ct` trägt wie bisher den Restwert; den angenommenen Preis rechnet `end_price_of_value` daraus und aus den Einstellungen zurück.
+- **Text:** Mit `end_value_ct > 0` tragen `HALTEN_RESTWERT` und `NETZLADEN_RESTWERT` die Parameter `restwert` (ct je kWh im Akku) und `ct_danach` (angenommener Bezugspreis nach dem Horizont, brutto) und nennen beides im Satz; ohne sie bleibt der bisherige Satz.
+- **`HALTEN_RESTWERT` statt `HALTEN_FUER_SPITZE`:** bei Absicht `HALTEN` mit `end_value_ct > 0` und einem späteren teureren Block, wenn `m − lo > s − m + SOC_TOL_KWH` gilt (`s` SOC am Ende des Slots, `m` kleinster SOC am Ende eines späteren Slots, `lo` Untergrenze): Es bleibt mehr Energie bis zum Horizontende, als später entladen wird. `BUDGET_SPITZE` bleibt unberührt.
+
 ### 5.6 Repository und Werkzeuge
 
 ```
@@ -1559,7 +1567,7 @@ Weitere Variablen:
 ```
 
 - `w`: Verschleiß, Default 2,0 ct pro entladener kWh.
-- `v_end`: Restwert je kWh am Horizontende = η_dis × Median der Schätzpreise der nächsten 24 h nach dem Horizont − Verschleiß, mal einem Vorsichtsfaktor (Default 0,9).
+- `v_end`: Restwert je kWh am Horizontende = η_dis × Median der Schätzpreise der nächsten 24 h nach dem Horizont, gedeckelt durch den Median der bekannten Preise der letzten 24 h des Horizonts − Verschleiß, mal einem Vorsichtsfaktor (Default 0,9).
 
 **Ausgabe je Slot:**
 - Akku-Absicht (`EIGENVERBRAUCH`, `HALTEN` oder `NETZLADEN(P)`)
